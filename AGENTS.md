@@ -3,11 +3,11 @@
 Repo of Agent Skills (Markdown, not an app). Seven skills in `skills/`: `writing-code`, `writing-docs`, `shipping-changes`, `building-interfaces`, `testing-with-accordant`, `writing-skills` (domain rules), and `planning-changes` (the one workflow skill; it owns the steps and the domain skills win on content). Each is `SKILL.md` plus `reference/*.md`. `testing-with-accordant` bundles text adapted from microsoft/accordant; its `NOTICE.md` holds the MIT license, the pinned upstream commit, and how to resync.
 
 ## Commands
-- `mise run ci` is the merge gate (CI runs exactly this): `lint` → `test-scripts` → `check-skills`. Run it before finishing any change.
-- `mise run fmt` auto-fixes Markdown that `mise run lint` (rumdl, version pinned in `mise.toml`) reports.
-- `mise run check-skills` runs `node scripts/check_skills.mjs --strict`; warnings fail too.
+- `./scripts/ci.sh` is the merge gate (CI runs exactly this): `rumdl check .` → `node --test scripts/*.test.mjs` → `node scripts/check_skills.mjs --strict`. Run it before finishing any change.
+- `rumdl fmt .` auto-fixes Markdown that `rumdl check .` reports.
+- `node scripts/check_skills.mjs --strict` checks every skill; warnings fail too.
 - One test by name: `node --test --test-name-pattern='<name>' scripts/check_skills.test.mjs`.
-- `scripts/` is Node built-ins only (no `package.json`, no npm install); Node is pinned in `mise.toml`. Do not add dependencies. Checks are pure functions of text, and only the `load*`, `syntaxProblem`, and `main` edges touch disk.
+- `scripts/` is Node built-ins only (no `package.json`, no npm install); Node is pinned in `.node-version` and rumdl in `.rumdl-version`. Do not add dependencies. Checks are pure functions of text, and only the `load*`, `syntaxProblem`, and `main` edges touch disk.
 - Each rule needs a failing test next to the clean `GOOD` baseline in `scripts/check_skills.test.mjs`.
 
 ## Editing skills

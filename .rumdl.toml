@@ -1,4 +1,4 @@
-# Markdown lint and format rules for `mise run lint` / `mise run fmt`.
+# Markdown lint and format rules for `rumdl check .` / `rumdl fmt .`.
 
 [global]
 # The skills (skills/**) are written compactly on purpose:
