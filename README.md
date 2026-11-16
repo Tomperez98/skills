@@ -1,6 +1,6 @@
 # Skills
 
-Give your coding agent rules for writing code, docs, releases, and its own skills, loaded only when the task calls for them.
+Give your coding agent rules for writing code, docs, and releases, loaded only when the task calls for them.
 
 ```sh
 npx skills add Tomperez98/skills
@@ -24,11 +24,8 @@ Each skill is a `SKILL.md` plus `reference/*.md` files. The agent keeps only the
 | [`writing-docs`](skills/writing-docs/SKILL.md) | Write READMEs, API references, tutorials, changelogs, landing pages, launch posts | `readme`, `api-reference`, `tutorials`, `changelogs`, `landing-pages`, `growth-content` |
 | [`shipping-changes`](skills/shipping-changes/SKILL.md) | Set up CI, check compatibility, cut releases, publish packages, roll out across services, watch main | `ci`, `compatibility`, `review-routing`, `watching-main`, `releases`, `publishing`, `rollout` |
 | [`testing-with-accordant`](skills/testing-with-accordant/SKILL.md) | Write model-based tests with Accordant for a system in any language: specs, generated sequences, race conditions, background jobs, traces | `state`, `modeling-large-data`, `operations`, `better-error-messages`, `test-generation`, `resetting-state`, `patterns`, `request-derivations`, `indefinite-failures`, `concurrency`, `async-operations`, `step-functions`, `conformance-testing`, `testing-any-system`, `models-vs-fakes`, `validating-your-model`, `troubleshooting`, `test-logs`, `quickref` |
-| [`writing-skills`](skills/writing-skills/SKILL.md) | Write or review a skill: frontmatter, progressive disclosure, scripts, evals | `workflows`, `scripts`, `evaluation` |
 
 The rules are language-, framework-, and tool-agnostic, and examples are pseudocode the agent translates to your stack. The exception is `testing-with-accordant`, which commits to one framework: [Accordant](https://github.com/microsoft/accordant). Specs are C#, and the system under test can be in any language.
-
-[`writing-skills`](skills/writing-skills/SKILL.md) is the rulebook for every skill here, including itself.
 
 ## Check your changes
 
@@ -50,7 +47,7 @@ It runs three steps in order, and a failure in any one fails the run:
 | --- | --- |
 | `rumdl check .` | Lints Markdown with rumdl. `rumdl fmt .` fixes what it reports. |
 | `node --test scripts/*.test.mjs` | Runs the unit tests for the checker in `scripts/`. |
-| `node scripts/check_skills.mjs --strict` | Checks every skill against the `writing-skills` rules. Warnings fail too. |
+| `node scripts/check_skills.mjs --strict` | Checks every skill against this repo's mechanical rules. Warnings fail too. |
 
 `check-skills` enforces frontmatter limits, `SKILL.md` under 500 lines, working links, a table of contents on long reference files, and an eval file for every skill. `scripts/` uses Node built-ins only, so the repo has no dependencies of its own to install.
 
