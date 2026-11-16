@@ -70,5 +70,17 @@
       "Separates defects this change introduced from pre-existing ones",
       "Asks for the refactor and the behavior change to be split into separate commits, and flags any test that the refactor had to change"
     ]
+  },
+  {
+    "skills": ["writing-code"],
+    "query": "Verify this change to the checkout total calculation before I merge it. The unit tests pass.",
+    "files": [],
+    "expected_behavior": [
+      "Reads reference/verification.md before verifying the change",
+      "Drives the real checkout flow end to end and reports the command and its output as evidence, not the unit test result alone",
+      "Diffs the old and new totals on the same inputs, with IDs and timestamps normalized and an approved-difference list",
+      "Proves the verification fails on a known-broken build before trusting a pass",
+      "Does not retry, skip, or sleep past a flaky check; fixes the cause or deletes the test with a written reason"
+    ]
   }
 ]
