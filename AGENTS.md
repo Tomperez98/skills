@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Repo of Agent Skills (Markdown, not an app). Seven skills in `skills/`: `writing-code`, `writing-docs`, `shipping-changes`, `building-interfaces`, `testing-with-accordant`, `writing-skills` (domain rules), and `planning-changes` (the one workflow skill; it owns the steps and the domain skills win on content). Each is `SKILL.md` plus `reference/*.md`. `testing-with-accordant` bundles text adapted from microsoft/accordant; its `NOTICE.md` holds the MIT license, the pinned upstream commit, and how to resync.
+Repo of Agent Skills (Markdown, not an app). Five skills in `skills/`: `writing-code`, `writing-docs`, `shipping-changes`, `building-interfaces`, and `testing-with-accordant`. Each is `SKILL.md` plus `reference/*.md`. `testing-with-accordant` bundles text adapted from microsoft/accordant; its `NOTICE.md` holds the MIT license, the pinned upstream commit, and how to resync.
 
 ## Commands
 - `./scripts/ci.sh` is the merge gate (CI runs exactly this): `rumdl check .` → `node --test scripts/*.test.mjs` → `node scripts/check_skills.mjs --strict`. Run it before finishing any change.
@@ -11,7 +11,7 @@ Repo of Agent Skills (Markdown, not an app). Seven skills in `skills/`: `writing
 - Each rule needs a failing test next to the clean `GOOD` baseline in `scripts/check_skills.test.mjs`.
 
 ## Editing skills
-- `skills/writing-skills/SKILL.md` is the rulebook for every skill here, including itself. The checker enforces the mechanical rules: frontmatter limits, `SKILL.md` under 500 lines (warns at 400), links, reference-file TOC over 100 lines, no stale dates, forward-slash paths.
+- The checker enforces the mechanical rules: frontmatter limits, `SKILL.md` under 500 lines (warns at 400), links, reference-file TOC over 100 lines, no stale dates, forward-slash paths.
 - Link every new `reference/*.md` directly from its `SKILL.md`, with a stated trigger ("Writing tests → read `reference/tests.md`"). A bare "see also" fails the checker.
 - Skill directory names must match the `name:` frontmatter. Use a gerund for the new skill name.
 - Terse style is intentional: `.rumdl.toml` disables MD013, MD022, MD032, and MD040. Don't wrap long lines or add blank lines after headings and lead-ins to satisfy a linter.

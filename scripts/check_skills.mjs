@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Check every skill under skills/ against the rules in skills/writing-skills.
+ * Check every skill under skills/ against this repo's mechanical rules.
  *
  * Run:  node scripts/check_skills.mjs [--root DIR] [--strict]
  *       (or `scripts/ci.sh`, the gate CI runs)
@@ -28,7 +28,7 @@ import { parseArgs } from "node:util";
 // pins the version CI and laptops run, this only gives a clear error on older ones.
 export const MIN_NODE_MAJOR = 20;
 
-// Limits quoted from skills/writing-skills/SKILL.md.
+// Mechanical limits for skill files.
 export const NAME_MAX = 64;
 export const DESCRIPTION_MAX = 1024;
 export const BODY_MAX_LINES = 500;
