@@ -14,7 +14,7 @@ Not bundled: `agent/skills/overview` (covered by `SKILL.md`), `agent/skills/cros
 
 Edits made to each copy: frontmatter removed, trailing "Next Steps", "See Also", "Getting Help", or "Documentation" section removed, a provenance line and a table of contents added, links to other bundled pages pointed at the bundled file, and every other relative link made an absolute GitHub URL.
 
-To resync: copy each upstream file over its bundled name, repeat the edits above, run `mise run fmt` (upstream Markdown has lint gaps), update the commit here, and re-check the overrides in `SKILL.md` against the new text.
+To resync: copy each upstream file over its bundled name, repeat the edits above, run `rumdl fmt .` (upstream Markdown has lint gaps), update the commit here, and re-check the overrides in `SKILL.md` against the new text.
 
 ## License
 

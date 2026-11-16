@@ -472,7 +472,7 @@ describe("main (end to end on a temp repo)", () => {
   test("an error fails", () => {
     const { code, err } = run(build({ evals: [scenario()] }));
     assert.equal(code, 1);
-    assert.match(err.join("\n"), /Reproduce locally: mise run check-skills/);
+    assert.match(err.join("\n"), /Reproduce locally: node scripts\/check_skills\.mjs --strict/);
   });
 
   test("a warning fails only under --strict", () => {

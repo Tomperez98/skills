@@ -1,5 +1,5 @@
 # The gate before merge. It only sets up the environment and calls the same
-# command a developer runs locally; all check logic lives in `mise run ci`.
+# script a developer runs locally; all check logic lives in `scripts/ci.sh`.
 name: ci
 
 on:
@@ -26,9 +26,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # this job only reads
-      - name: Install the pinned toolchain
-        uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - name: Install Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          install: true # the tools pinned in mise.toml and mise.lock (rumdl)
+          node-version-file: .node-version
+      - name: Install rumdl
+        run: npm install --global "rumdl@$(cat .rumdl-version)"
       - name: Run the gate
-        run: mise run ci
+        run: ./scripts/ci.sh

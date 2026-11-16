@@ -3,7 +3,7 @@
  * Check every skill under skills/ against the rules in skills/writing-skills.
  *
  * Run:  node scripts/check_skills.mjs [--root DIR] [--strict]
- *       (or `mise run check-skills`, which is what CI calls)
+ *       (or `scripts/ci.sh`, the gate CI runs)
  *
  * Prints one line per finding, `path: [rule] message`, and exits 0 when clean,
  * 1 when there are errors (or warnings under --strict), 2 on bad usage.
@@ -24,7 +24,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
-// 20: the oldest Node line still in maintenance when this was written; mise.toml
+// 20: the oldest Node line still in maintenance when this was written; .node-version
 // pins the version CI and laptops run, this only gives a clear error on older ones.
 export const MIN_NODE_MAJOR = 20;
 
@@ -1003,7 +1003,7 @@ export function main(argv, { log = console.log, error = console.error, env = pro
   if (errors > 0 || (args.strict && warnings > 0)) {
     error(
       `\n${errors} error(s), ${warnings} warning(s) in ${skills.length} skill(s). ` +
-        "Reproduce locally: mise run check-skills",
+        "Reproduce locally: node scripts/check_skills.mjs --strict",
     );
     return 1;
   }

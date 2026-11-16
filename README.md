@@ -32,21 +32,27 @@ The rules are language-, framework-, and tool-agnostic, and examples are pseudoc
 
 ## Check your changes
 
-[mise](https://mise.jdx.dev) pins the toolchain (Node and [rumdl](https://github.com/rvben/rumdl)). The same command runs locally and in CI:
+You need two CLIs: Node, pinned in `.node-version`, and [rumdl](https://github.com/rvben/rumdl), pinned in `.rumdl-version`. Install them however you like, for example:
 
 ```sh
-mise run ci
+npm install --global "rumdl@$(cat .rumdl-version)"
+```
+
+The same command runs locally and in CI:
+
+```sh
+./scripts/ci.sh
 ```
 
 It runs three steps in order, and a failure in any one fails the run:
 
-| Task | What it does |
+| Step | What it does |
 | --- | --- |
-| `mise run lint` | Lints Markdown with rumdl. `mise run fmt` fixes what it reports. |
-| `mise run test-scripts` | Runs the unit tests for the checker in `scripts/`. |
-| `mise run check-skills` | Checks every skill against the `writing-skills` rules. Warnings fail too. |
+| `rumdl check .` | Lints Markdown with rumdl. `rumdl fmt .` fixes what it reports. |
+| `node --test scripts/*.test.mjs` | Runs the unit tests for the checker in `scripts/`. |
+| `node scripts/check_skills.mjs --strict` | Checks every skill against the `writing-skills` rules. Warnings fail too. |
 
-`check-skills` enforces frontmatter limits, `SKILL.md` under 500 lines, working links, a table of contents on long reference files, and an eval file for every skill. `scripts/` uses Node built-ins only, so there's nothing to `npm install`.
+`check-skills` enforces frontmatter limits, `SKILL.md` under 500 lines, working links, a table of contents on long reference files, and an eval file for every skill. `scripts/` uses Node built-ins only, so the repo has no dependencies of its own to install.
 
 ## Layout
 
@@ -56,9 +62,11 @@ skills/<name>/reference/*.md    loaded one at a time, by task
 evals/<name>.json               at least 3 scenarios per skill
 evals/fixtures/                 files the eval scenarios point at
 scripts/check_skills.mjs        the checker, with tests beside it
-mise.toml                       pinned tools and tasks
+scripts/ci.sh                   the merge gate, run locally and in CI
+.node-version                   the Node version CI installs
+.rumdl-version                  the rumdl version CI installs
 ```
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) first. It covers the commands, the rules for editing skills, and the eval format. Run `mise run ci` before you open a pull request.
+Read [AGENTS.md](AGENTS.md) first. It covers the commands, the rules for editing skills, and the eval format. Run `./scripts/ci.sh` before you open a pull request.
