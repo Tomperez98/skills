@@ -48,6 +48,7 @@ These rules are language-, framework-, and tool-agnostic. Examples are pseudocod
 ## Load when the task matches
 Read the whole file before starting that part of the task:
 - Writing or changing tests → [reference/tests.md](reference/tests.md)
+- Verifying a change end to end, E2E or differential tests, a flaky or slow suite, or a repo-local verify script → [reference/verification.md](reference/verification.md)
 - Decision logic over several inputs, or rewriting conditions → [reference/conditions.md](reference/conditions.md)
 - Env vars, config, globals, IDs across boundaries, DB constraints → [reference/config.md](reference/config.md)
 - Services, workers, retries, timeouts, leases, shutdown, recovery → [reference/crash-only.md](reference/crash-only.md)
@@ -63,6 +64,7 @@ Read the whole file before starting that part of the task:
 ## Before finishing
 Review the diff against this list. Fix each miss and re-check until the list is clean:
 - [ ] Every new panic names the invariant and the value. No bare `unwrap()`.
+- [ ] The change was run end to end against the real system, and the command and its output are shown as evidence.
 - [ ] Every returned error is handled, propagated, or visibly discarded, and shows in the signature.
 - [ ] Every new loop, retry, and call has a named bound or a timeout.
 - [ ] No wildcard arm on a union you own. Every escape hatch is justified on its line.

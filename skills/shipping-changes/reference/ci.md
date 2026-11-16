@@ -22,10 +22,14 @@ Part of the shipping-changes skill. The core rules and Terms in [SKILL.md](../SK
 - Fail on a known high or critical advisory in the locked dependency tree and on secrets in the diff. Report a secret finding by rule and location, never by value.
 - Before trusting a gate, run it against a known violation and a clean control: it must fail the first and pass the second. Some scanners exit 0 on findings, so check their output too. A check that can't run (no merge base, unreadable report, crashed scanner) exits 2, never 0.
 - When the codebase misses a new target, record today's value and fail only on regression (a ratchet). Tighten the recorded value as it improves.
-- Every exception to a gate names an owner and an expiry. Never loosen a gate in the same change that failed it.
+- Every exception to a gate names an owner and an expiry. Never loosen a gate in the same change that failed it. Read the gate's config from the base branch, never from the change, and bind each result to the commit SHA; a check the pull request can edit cannot judge it.
+- Roll out a new gate in three modes: off, observe, enforce. Observe mode logs what would have blocked, so false positives get reviewed before anyone is blocked.
+- Stamp every commit with how it was verified, including `none`, so unverified commits are queryable.
+- Grade the gates: reverted merges, changes a maintainer rejected before merge, and a size-matched control that stayed clean. Report recall before and after verification, and stop tuning when the next gain would fit the eval rather than find a real bug.
+- Prune checks and rules that no longer fire. An always-passing rule costs review time and teaches nothing.
 - Jobs get no permissions or secrets by default and ask for exactly what they need. Cache only what's derived from pinned inputs, keyed on the files that pin them.
 - Every failure is reproducible: log the seed and print the replay command. A flaky test still fails its required gate; fix it instead of retrying until green or quarantining it out of required coverage. Exceptions: a concurrency check that fails now and then is the race it exists to find, so keep it red. A contract check that gates every PR is never quarantined; make it deterministic instead.
 - Passing steps are quiet and failing steps print full output: the failed step, the failed command, and how to run it locally. Give heavy steps a timeout and a resource limit, so a hang fails a named step.
-- When reviewers keep catching the same problem, make it a check. Ban an API with the replacement named in the error message. Also check for leftover debug code and stale generated files (regenerate and diff).
+- When reviewers keep catching the same problem, make it a check. Ban an API with the replacement named in the error message. Also check for leftover debug code and stale generated files (regenerate and diff). Promote a repeated miss to a rule only when it shows up in at least two PRs, can be read from a diff, and a human approves the rule in review.
 - Build the release in dry-run mode on every merge: build every artifact, publish nothing.
 - Fail on source files nothing references, file types outside an allowlist, and broken internal doc links. When a page moves, add a redirect from the old address.

@@ -3,6 +3,9 @@
 Part of the writing-code skill. The core rules in [SKILL.md](../SKILL.md) still apply.
 
 - Review the diff against its base, then read the code around it: the callers, guards, and tests that reach each changed line.
+- The change cannot edit the rules that judge it. Read the review config (`REVIEW.md`, checklists, CI gates) from the base branch, never from the diff; a rule the pull request can weaken is not a gate.
+- Point each round at the previous round's findings and failing checks instead of re-reviewing from scratch. One reviewer over several rounds beats a second, more expensive reviewer on top.
+- A review result belongs to the commit it read. Re-review after a new push; a passing verdict on an out-of-date commit proves nothing.
 - Before reporting a finding, trace the callers, guards, and tests that reach it, and drop it if they rule it out. Zero findings is a valid result.
 - Each finding has a location (`file:line`), the input or state that breaks it, and the fix. Prefix it with its severity: `Critical` (wrong, unsafe, or loses data), `Required`, `Nit`, `Optional`, or `FYI`. Order by leverage: correctness and security, then structure, then style.
 - Mark each finding as introduced by this change or pre-existing. Pre-existing defects get reported, not blocked on.
