@@ -4,7 +4,7 @@ Part of the writing-skills skill. The core rules in [SKILL.md](../SKILL.md) stil
 
 - A rules file loads in every session, so it costs tokens on every task. It holds only what the model can't infer from the repo: exact commands, boundaries, and project facts that differ from the default. Test each line: could the agent find this by reading the code, and would it go and look? Two yeses: cut it.
 - Commands are exact and copy-paste: build, the full gate CI runs, lint and its auto-fix, and how to run one test by name.
-- State boundaries in three groups: always, ask first, never. Give the reason for any rule that isn't obvious ("no npm install: scripts/ uses Node built-ins only").
+- State boundaries in three groups: always, ask first, never. Give the reason for any rule that isn't obvious ("no dependency installs: the scripts use only the standard library").
 - Name what the code can't tell: a pattern that's everywhere but new code must not copy, a directory that looks dead but is live, decisions made outside the repo (which error helper, how deploys work), and anything corrected twice.
 - Don't restate what a linter or check already enforces; name the check instead.
 - A rules file is guidance the model weighs, not a guarantee. A rule that must hold every time (never read `.env`, never edit generated code, always run the formatter) goes in the harness: a deny rule, a hook, or the sandbox. Preferences with exceptions stay as text. If the harness can't enforce it, say so to the user.

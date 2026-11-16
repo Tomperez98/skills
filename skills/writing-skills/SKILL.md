@@ -34,7 +34,7 @@ These rules cover how a skill is written, not what it teaches. The skill's own d
 - Make examples concrete: real inputs and outputs, not placeholders.
 - No dates that will go stale ("before August, use the old API"). Describe the current method, and put superseded ones in a collapsed "Old patterns" section.
 - Name MCP tools fully as `Server:tool_name`.
-- Never assume a package is installed. Name it and how to install it, and check the target runtime allows it (some have no network or package installs).
+- Never assume a package is installed, and don't choose a tool for the reader. State the outcome ("the merge gate is one command"); let the repo pick the runner. Name a tool only when the skill is about that tool, and then say how to get it and check the target runtime allows it (some have no network or package installs).
 
 ## Load when the task matches
 Read the whole file before starting that part of the task:
