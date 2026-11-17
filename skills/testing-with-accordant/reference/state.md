@@ -35,6 +35,8 @@ The source generator handles:
 
 Ask: "Does any operation need this to determine its response?" If no, leave it out.
 
+Store summaries — lengths, statuses, ids — not full domain state, definitions, or rendered text. The framework deep-clones state on every transition, so every large field multiplies memory; see [modeling-large-data.md](modeling-large-data.md) for large immutable data.
+
 ```csharp
 // ❌ Too detailed - includes implementation concerns
 [State]
