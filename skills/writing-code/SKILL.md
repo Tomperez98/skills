@@ -49,6 +49,7 @@ These rules are language-, framework-, and tool-agnostic. Examples are pseudocod
 Read the whole file before starting that part of the task:
 - Writing or changing tests → [reference/tests.md](reference/tests.md)
 - Verifying a change end to end, E2E or differential tests, a flaky or slow suite, or a repo-local verify script → [reference/verification.md](reference/verification.md)
+- Running anything heavy — dev server, full test suite, scratch database — or diagnosing machine memory pressure → [reference/resource-discipline.md](reference/resource-discipline.md)
 - Decision logic over several inputs, or rewriting conditions → [reference/conditions.md](reference/conditions.md)
 - Env vars, config, globals, IDs across boundaries, DB constraints → [reference/config.md](reference/config.md)
 - Services, workers, retries, timeouts, leases, shutdown, recovery → [reference/crash-only.md](reference/crash-only.md)

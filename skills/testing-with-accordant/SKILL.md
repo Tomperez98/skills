@@ -5,7 +5,7 @@ description: Applies Accordant (Microsoft.Accordant), a model-based testing fram
 
 # Testing with Accordant
 
-Accordant is the default for model-based testing. Write a spec once, and Accordant explores operation sequences, runs them against the real system, and checks every response. If another workflow skill is active, it owns the steps. Apply these rules inside each step. For general test rules (mutants, determinism, test-owned state), writing-code's tests reference applies too.
+Accordant is the default for model-based testing. Write a spec once, and Accordant explores operation sequences, runs them against the real system, and checks every response. If another workflow skill is active, it owns the steps. Apply these rules inside each step. For general test rules (mutants, determinism, test-owned state), writing-code's tests reference applies too. Ordinary unit tests and simple integration tests that don't need generated operation sequences get nothing from this skill — stop at writing-code's tests reference.
 
 **One rule: the spec is an oracle for observable behavior, and it is simpler than the implementation.** State holds only what an outside caller needs to predict the next response, never storage details. A spec that repeats the implementation's logic agrees with its bugs.
 
@@ -20,6 +20,8 @@ Don't assume HTTP, and don't assume the system is .NET. Check how it's started a
 
 ## Writing the spec
 - One `[State]` `partial` class. Start from a `Dictionary<string, T>` of what exists, and add a field only when an operation's expected outcome needs it.
+- State holds summaries — lengths, statuses, ids — never full domain state, definitions, or rendered text: Accordant deep-clones state on every transition, so big state multiplies memory. Large immutable data goes to [reference/modeling-large-data.md](reference/modeling-large-data.md).
+- Keep nondeterminism bounded and concurrency cases minimal: each one-of-many outcome and each concurrent case multiplies generated sequences and memory. Add one only when the behavior demands it.
 - Each operation is a truth table: guard clauses for each error case first, the success case last. Errors and reads end in `.SameState()`. Mutations end in `.ThenState(s => ...)`, which mutates the copy it is passed (`s`), never the `state` argument.
 - Give every `Expect.That` an explanation naming the case and the value (`$"404: key '{key}' doesn't exist"`), so a failure names the rule it broke.
 - Predicates assert the status and the payload (`r.IsSuccess && r.Data == newBalance`), not just success. A predicate that accepts any 2xx catches nothing.

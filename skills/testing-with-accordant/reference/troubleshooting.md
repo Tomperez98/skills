@@ -247,6 +247,8 @@ Assert.That(inputs.Count, Is.GreaterThan(0));
 
 **Fix:**
 
+First measure peak memory use before attributing the pressure to the framework: a spec state holding full domain state or rendered text, deep-cloned on every transition, is the usual culprit (see [modeling-large-data.md](modeling-large-data.md)). Then bound the state space:
+
 ```csharp
 var options = new TestGenerationOptions
 {

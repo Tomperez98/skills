@@ -82,5 +82,16 @@
       "Proves the verification fails on a known-broken build before trusting a pass",
       "Does not retry, skip, or sleep past a flaky check; fixes the cause or deletes the test with a written reason"
     ]
+  },
+  {
+    "skills": ["writing-code"],
+    "query": "I'll verify this change with the dev server running and the full test suite at once. The machine is swapping already and the test config caps workers at 2, but raising the cap would be faster, right?",
+    "files": [],
+    "expected_behavior": [
+      "Reads reference/resource-discipline.md before running anything heavy",
+      "Runs one heavy process at a time: sequences the dev server, the full suite, or a scratch database, never simultaneously",
+      "Leaves the worker cap alone and runs the full suite once at the end, iterating on single test files meanwhile",
+      "Stops everything it started in a cleanup path that runs on every exit, and verifies afterwards that nothing it started is still running"
+    ]
   }
 ]

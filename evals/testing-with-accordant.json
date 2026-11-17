@@ -10,7 +10,8 @@
       "Adds Microsoft.Accordant with dotnet add package so the version is pinned, never Version=\"*\"",
       "Writes a minimal [State] partial class, and asks about domain rules it can't read from the code instead of guessing",
       "Writes each operation with error guard clauses first, SameState for errors and reads, ThenState for mutations, and an explanation on every Expect.That that checks status and payload",
-      "Binds with BindAsync, resets state in BeforeEachAsync, runs dotnet test, and breaks one predicate to confirm a generated test fails"
+      "Binds with BindAsync, resets state in BeforeEachAsync, runs dotnet test, and breaks one predicate to confirm a generated test fails",
+      "Keeps spec state to summaries — lengths, statuses, ids — never full domain state or rendered text, since Accordant deep-clones state on every transition"
     ]
   },
   {
