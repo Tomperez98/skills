@@ -12,6 +12,7 @@ Repo of Agent Skills (Markdown, not an app). Five skills in `skills/`: `writing-
 
 ## Editing skills
 - The checker enforces the mechanical rules: frontmatter limits, `SKILL.md` under 500 lines (warns at 400), links, reference-file TOC over 100 lines, no stale dates, forward-slash paths.
+- Skill content is fully agnostic: no OS, tool, or runner specifics — commands like `ps aux` or `pgrep`, a runner's config file, a runtime's flags. A skill may name its own subject (Accordant, WCAG), never the environment around it. State the portable rule; the consuming repo's guidance carries the concrete mechanics. The checker cannot catch these, so review for them by hand.
 - Link every new `reference/*.md` directly from its `SKILL.md`, with a stated trigger ("Writing tests → read `reference/tests.md`"). A bare "see also" fails the checker.
 - Skill directory names must match the `name:` frontmatter. Use a gerund for the new skill name.
 - Terse style is intentional: `.rumdl.toml` disables MD013, MD022, MD032, and MD040. Don't wrap long lines or add blank lines after headings and lead-ins to satisfy a linter.
