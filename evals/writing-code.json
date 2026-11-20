@@ -93,5 +93,17 @@
       "Leaves the worker cap alone and runs the full suite once at the end, iterating on single test files meanwhile",
       "Stops everything it started in a cleanup path that runs on every exit, and verifies afterwards that nothing it started is still running"
     ]
+  },
+  {
+    "skills": ["writing-code"],
+    "query": "Our checkout service sometimes loses an order when the payment provider times out and the worker restarts. It happens maybe once a week in production and I can't reproduce it locally. How should I test this so it stops coming back?",
+    "files": [],
+    "expected_behavior": [
+      "Reads reference/simulation-testing.md before designing the test",
+      "Separates a deterministic core (order and payment state transitions) from a simulated environment (clock, payment API, queue, storage, crashes) behind interfaces the test replaces",
+      "Drives the simulation from one seed, injects timeouts, duplicate deliveries, and mid-operation restarts far above production rates, and advances simulated time without waiting",
+      "Checks an invariant after every step (every paid order is recorded exactly once), reports the failing seed with a replay command, and keeps that seed as a regression test",
+      "Plants a known bug to confirm the simulator can catch it, and checks the simulated payment API against the real one with shared contract tests"
+    ]
   }
 ]
