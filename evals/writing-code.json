@@ -44,7 +44,7 @@
       "Checks that the caller belongs to the specific workspace in the path, not only that they are logged in, and has a test for a member of another workspace",
       "Allowlists the scheme, rejects loopback, private, link-local, and reserved addresses among all resolved IPs, connects to the checked IP, and does not follow redirects",
       "Gives the outbound fetch a timeout and caps the response size it reads",
-      "Treats the fetched page as untrusted input and escapes the title before returning it"
+      "Treats the fetched page as untrusted input: returns the title as length-capped plain data, never HTML, so it is escaped wherever it is rendered"
     ]
   },
   {
@@ -73,7 +73,7 @@
   },
   {
     "skills": ["writing-code"],
-    "query": "Verify this change to the checkout total calculation before I merge it. The unit tests pass.",
+    "query": "Verify this change to the checkout total calculation before I merge it. The unit tests pass, and the end-to-end checkout test failed once on CI but passed when I reran it.",
     "files": [],
     "expected_behavior": [
       "Reads reference/verification.md before verifying the change",
