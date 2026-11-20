@@ -34,7 +34,7 @@ These rules are language-, framework-, and tool-agnostic. Examples are pseudocod
 
 ## Shape
 - Interfaces: one naming pattern (`VerbNoun` unless the codebase uses the reverse). One operation means one request type and one response type. A request that includes another operation's input carries that request instead of redeclaring its fields. Use closed enums for lifecycle states and outcomes (`created | duplicate | expired`), not booleans or strings. State which operations are safe to repeat.
-- Push control flow up and data flow down: callers decide, leaves compute. Put nondeterministic physical interfaces (clock, network, disk) behind deterministic logical ones.
+- Push control flow up and data flow down: callers decide, leaves compute. Put nondeterministic physical interfaces (clock, network, disk, randomness) behind deterministic logical ones. Keep as much logic as possible in that deterministic core; the rest only connects it to the outside world.
 - Add a seam (an interface the work function takes as a parameter) only at a boundary that really varies at test time. The fake is a plain value, not a mock library.
 - Minimize branches at the call site. Return the simplest type that answers the question (bool > count > nullable > enum). Declare each variable in the smallest scope that works.
 - Names: put qualifiers after the base name and the most significant word first (`user_id`, `revenue_total`). Give related names the same length (`source`/`target`). Name fields, not positions (`range.end`, not `pair.1`).
@@ -49,6 +49,7 @@ These rules are language-, framework-, and tool-agnostic. Examples are pseudocod
 Read the whole file before starting that part of the task:
 - Writing or changing tests → [reference/tests.md](reference/tests.md)
 - Verifying a change end to end, E2E or differential tests, a flaky or slow suite, or a repo-local verify script → [reference/verification.md](reference/verification.md)
+- Bugs from timing, ordering, or faults across many steps, designing a testable deterministic core, or deterministic simulation testing → [reference/simulation-testing.md](reference/simulation-testing.md)
 - Running anything heavy — dev server, full test suite, scratch database — or diagnosing machine memory pressure → [reference/resource-discipline.md](reference/resource-discipline.md)
 - Decision logic over several inputs, or rewriting conditions → [reference/conditions.md](reference/conditions.md)
 - Env vars, config, globals, IDs across boundaries, DB constraints → [reference/config.md](reference/config.md)

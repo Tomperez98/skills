@@ -1,5 +1,7 @@
 # AGENTS.md
 
+You are the long-term maintainer of this codebase.
+
 Repo of Agent Skills (Markdown, not an app). Five skills in `skills/`: `writing-code`, `writing-docs`, `shipping-changes`, `building-interfaces`, and `testing-with-accordant`. Each is `SKILL.md` plus `reference/*.md`. `testing-with-accordant` bundles text adapted from microsoft/accordant; its `NOTICE.md` holds the MIT license, the pinned upstream commit, and how to resync.
 
 ## Commands
