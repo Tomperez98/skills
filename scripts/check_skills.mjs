@@ -79,6 +79,29 @@ const FIRST_PERSON = /\b(?:I|I'm|I'll|I've|me|my|we|our)\b/;
 const SECOND_PERSON = /\b(?:you|your|yours)\b/i;
 const QUOTED = /"[^"]*"|“[^”]*”/g;
 const RUN_OR_READ = /\b(?:run|runs|running|execute|read|see|view)\b/i;
+const REFERENCE_PATH = /\breference\/[\w.-]+\.md\b/g;
+// Environment a skill must not name: skills are agnostic, and the consuming
+// repo's guidance carries the concrete mechanics. A skill may name its own
+// subject's toolchain, so subject tools (a model checker's build tool) are not
+// listed. Matched on every line outside fence info strings, code included,
+// because a command in a code block is still an environment specific.
+export const ENV_SPECIFIC = [
+  /\bps aux\b/,
+  /\bp(?:grep|kill)\b/,
+  /\blsof\b/,
+  /\bkill -9\b/,
+  /\bsudo\b/,
+  /\b(?:brew|apt(?:-get)?|npm|pnpm|yarn|pip3?|gem) (?:install|add|i)\b/,
+  /\bnpx\b/,
+  /\.github\/workflows\b/,
+  /\.gitlab-ci\.yml\b/,
+  /\bJenkinsfile\b/,
+  /\.circleci\b/,
+  /\bGitHub Actions\b/,
+  /\b(?:macOS|Linux|Ubuntu|Debian|Homebrew|PowerShell|zsh)\b/,
+  /(?<![.\w])Windows\b/,
+  /\b(?:pytest|jest|vitest|mocha)\b/,
+];
 
 // --------------------------------------------------------------------------
 // Types
@@ -610,6 +633,39 @@ export function checkScripts(skill, syntaxCheck = syntaxProblem) {
   return findings;
 }
 
+/** Flag OS, shell, CI-runner, package-manager, and test-runner specifics. */
+export function checkEnvironment(skill) {
+  const findings = [];
+  for (const [rel, text] of sortedEntries(skill.files)) {
+    if (text === null || !rel.endsWith(".md")) continue;
+    let fence = null;
+    text.split("\n").forEach((line, index) => {
+      const marker = line.trimStart().slice(0, 3);
+      if (marker === "```" || marker === "~~~") {
+        // The info string (`bash`, `sh`) names the highlighter, not a requirement.
+        fence = fence === null ? marker : marker === fence ? null : fence;
+        return;
+      }
+      for (const pattern of ENV_SPECIFIC) {
+        const match = pattern.exec(line);
+        if (match) {
+          findings.push(
+            new Finding(
+              `${skill.relPath}/${rel}:${index + 1}`,
+              "env-specific",
+              `${repr(match[0])} names the environment, not the rule; state the portable ` +
+                "rule and leave the mechanics to the consuming repo's guidance",
+              WARNING,
+            ),
+          );
+          break;
+        }
+      }
+    });
+  }
+  return findings;
+}
+
 export const SKILL_CHECKS = [
   checkFrontmatter,
   checkBodySize,
@@ -619,6 +675,7 @@ export const SKILL_CHECKS = [
   checkFileNames,
   checkStaleDates,
   checkScripts,
+  checkEnvironment,
 ];
 
 // --------------------------------------------------------------------------
@@ -676,6 +733,24 @@ export function checkEvals(skill, evals, evalPath, evalTree, knownSkills) {
         }
       }
       if (skills.includes(skill.dirName)) own.push(scenario);
+      // With one skill the owner of every named reference file is known.
+      if (skills.length === 1 && skills[0] === skill.dirName) {
+        const behaviors = Array.isArray(scenario.expected_behavior) ? scenario.expected_behavior : [];
+        for (const behavior of behaviors.filter((b) => typeof b === "string")) {
+          for (const [rel] of behavior.matchAll(REFERENCE_PATH)) {
+            if (!skill.files.has(rel)) {
+              findings.push(
+                new Finding(
+                  where,
+                  "evals-reference-missing",
+                  `\`expected_behavior\` names ${repr(rel)}, which ${repr(skill.dirName)} ` +
+                    "does not have; update the eval when a reference file is renamed or removed",
+                ),
+              );
+            }
+          }
+        }
+      }
     }
     if (!isNonEmptyString(scenario.query)) {
       findings.push(new Finding(where, "evals-format", "`query` must be a non-empty string"));
@@ -700,6 +775,19 @@ export function checkEvals(skill, evals, evalPath, evalTree, knownSkills) {
             new Finding(where, "evals-file-missing", `\`files\` entry ${repr(file)} is not under evals/`),
           );
         }
+      }
+    }
+    // A probe is the hidden test `scripts/eval.mjs` runs after the agent.
+    if ("probe" in scenario) {
+      const probe = scenario.probe;
+      if (typeof probe !== "string" || !evalTree.has(`${normpath(probe)}/probe.json`)) {
+        findings.push(
+          new Finding(
+            where,
+            "evals-probe-missing",
+            `\`probe\` ${repr(probe)} must name a directory under evals/ holding probe.json`,
+          ),
+        );
       }
     }
   });
@@ -785,14 +873,48 @@ export function checkCollection(skills, evalStems) {
 }
 
 /**
+ * Every skill is linked from the README, and every skill the README links
+ * exists. `readme` is null when the repo has no README.
+ * @param {Skill[]} skills
+ * @param {string | null} readme
+ */
+export function checkReadme(skills, readme) {
+  if (readme === null) return [];
+  const findings = [];
+  const names = new Set(skills.map((s) => s.dirName));
+  const linked = new Set(
+    [...readme.matchAll(/\(skills\/([^/)\s]+)\/SKILL\.md\)/g)].map((m) => m[1]),
+  );
+  for (const name of sorted(names)) {
+    if (!linked.has(name)) {
+      findings.push(
+        new Finding("README.md", "readme-skill", `${repr(name)} is not linked as skills/${name}/SKILL.md`),
+      );
+    }
+  }
+  for (const name of sorted(linked)) {
+    if (!names.has(name)) {
+      findings.push(
+        new Finding("README.md", "readme-skill", `links skills/${name}/SKILL.md, which is not a skill`),
+      );
+    }
+  }
+  return findings;
+}
+
+/**
  * Run every check. `evalsByStem` maps a skill name to its parsed eval JSON; a
  * skill without a file is absent from it.
  * @param {Skill[]} skills
  * @param {Map<string, unknown>} evalsByStem
  * @param {Set<string>} evalTree
+ * @param {string | null} [readme]
  */
-export function checkAll(skills, evalsByStem, evalTree) {
-  const findings = checkCollection(skills, new Set(evalsByStem.keys()));
+export function checkAll(skills, evalsByStem, evalTree, readme = null) {
+  const findings = [
+    ...checkCollection(skills, new Set(evalsByStem.keys())),
+    ...checkReadme(skills, readme),
+  ];
   const known = new Set(skills.map((s) => s.dirName));
   for (const skill of skills) {
     for (const check of SKILL_CHECKS) findings.push(...check(skill));
@@ -987,7 +1109,9 @@ export function main(argv, { log = console.log, error = console.error, env = pro
   }
   const loadedEvals = loadEvals(path.join(root, "evals"));
   findings.push(...loadedEvals.findings);
-  findings.push(...checkAll(skills, loadedEvals.evals, loadedEvals.tree));
+  const readmePath = path.join(root, "README.md");
+  const readme = fs.existsSync(readmePath) ? fs.readFileSync(readmePath, "utf8") : null;
+  findings.push(...checkAll(skills, loadedEvals.evals, loadedEvals.tree, readme));
 
   const annotate = env.GITHUB_ACTIONS === "true";
   findings.sort(

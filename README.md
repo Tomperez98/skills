@@ -18,13 +18,14 @@ The CLI sends anonymous telemetry by default. Set `DISABLE_TELEMETRY=1` to opt o
 
 Each skill is a `SKILL.md` plus `reference/*.md` files. The agent keeps only the name and description in context. It reads `SKILL.md` when the task matches, and a reference file only when `SKILL.md` links that file to the task at hand.
 
-| Skill | Use it to | Reference files |
-| --- | --- | --- |
-| [`writing-code`](skills/writing-code/SKILL.md) | Write, change, or review code: errors vs. panics, contracts, config, tests, dependencies, HTTP APIs | `conditions`, `config`, `crash-only`, `dependencies`, `http-apis`, `performance`, `tests` |
-| [`writing-docs`](skills/writing-docs/SKILL.md) | Write READMEs, API references, tutorials, changelogs, landing pages, launch posts | `readme`, `api-reference`, `tutorials`, `changelogs`, `landing-pages`, `growth-content` |
-| [`shipping-changes`](skills/shipping-changes/SKILL.md) | Set up CI, check compatibility, cut releases, publish packages, roll out across services, watch main | `ci`, `compatibility`, `review-routing`, `watching-main`, `releases`, `publishing`, `rollout` |
-| [`testing-with-accordant`](skills/testing-with-accordant/SKILL.md) | Write model-based tests with Accordant for a system in any language: specs, generated sequences, race conditions, background jobs, traces | `state`, `modeling-large-data`, `operations`, `better-error-messages`, `test-generation`, `resetting-state`, `patterns`, `request-derivations`, `indefinite-failures`, `concurrency`, `async-operations`, `step-functions`, `conformance-testing`, `testing-any-system`, `models-vs-fakes`, `validating-your-model`, `troubleshooting`, `test-logs`, `quickref` |
-| [`testing-with-stateright`](skills/testing-with-stateright/SKILL.md) | Model-check distributed and concurrent protocols with Stateright: actors, abstract models, networks and faults, linearizability, checker bounds | `actors`, `abstract-models`, `network-and-faults`, `properties`, `checking`, `debugging`, `testing-on-a-network`, `existing-systems`, `quickref` |
+| Skill | Use it to |
+| --- | --- |
+| [`writing-code`](skills/writing-code/SKILL.md) | Write, change, or review code: errors vs. panics, contracts, config, tests, dependencies, HTTP APIs |
+| [`writing-docs`](skills/writing-docs/SKILL.md) | Write READMEs, API references, tutorials, changelogs, landing pages, launch posts |
+| [`building-interfaces`](skills/building-interfaces/SKILL.md) | Build or change UI: states, accessibility, keyboard and focus, forms, responsive layout, front-end performance |
+| [`shipping-changes`](skills/shipping-changes/SKILL.md) | Set up CI, check compatibility, cut releases, publish packages, roll out across services, watch main |
+| [`testing-with-accordant`](skills/testing-with-accordant/SKILL.md) | Write model-based tests with Accordant for a system in any language: specs, generated sequences, race conditions, background jobs, traces |
+| [`testing-with-stateright`](skills/testing-with-stateright/SKILL.md) | Model-check distributed and concurrent protocols with Stateright: actors, abstract models, networks and faults, linearizability, checker bounds |
 
 The rules are language-, framework-, and tool-agnostic, and examples are pseudocode the agent translates to your stack. The exceptions are `testing-with-accordant`, which commits to [Accordant](https://github.com/microsoft/accordant) (specs are C#, and the system under test can be in any language), and `testing-with-stateright`, which commits to [Stateright](https://github.com/stateright/stateright) (models are Rust, and a model can describe a design written in any language).
 
@@ -50,7 +51,7 @@ It runs three steps in order, and a failure in any one fails the run:
 | `node --test scripts/*.test.mjs` | Runs the unit tests for the checker in `scripts/`. |
 | `node scripts/check_skills.mjs --strict` | Checks every skill against this repo's mechanical rules. Warnings fail too. |
 
-`check-skills` enforces frontmatter limits, `SKILL.md` under 500 lines, working links, a table of contents on long reference files, and an eval file for every skill. `scripts/` uses Node built-ins only, so the repo has no dependencies of its own to install.
+`scripts/` uses Node built-ins only, so the repo has no dependencies of its own to install. Each finding names its rule; the rule's test in `scripts/check_skills.test.mjs` shows what passes.
 
 ## Layout
 

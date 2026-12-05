@@ -401,6 +401,15 @@ describe("evals", () => {
     assert.deepEqual(check(times(3, scenario({ files: ["fixtures/form"] }))), []);
   });
 
+  test("a probe must hold probe.json", () => {
+    const tree = new Set(["probes", "probes/p", "probes/p/probe.json", "probes/empty"]);
+    const run = (probe) =>
+      cs.checkEvals(makeSkill(), times(3, scenario({ probe })), "evals/x.json", tree, KNOWN);
+    assert.deepEqual(run("probes/p"), []);
+    assert.deepEqual(rules(run("probes/empty")), new Set(["evals-probe-missing"]));
+    assert.deepEqual(rules(run(3)), new Set(["evals-probe-missing"]));
+  });
+
   test("navigation untested", () => {
     const found = check(times(3, scenario({ expected_behavior: ["Fills the form"] })));
     assert.deepEqual(rules(found), new Set(["evals-navigation"]));
@@ -542,5 +551,131 @@ describe("format", () => {
       cs.formatFinding(f, true),
       "::warning file=evals/x.json,title=evals-format::a%0Ab",
     );
+  });
+});
+
+describe("environment specifics", () => {
+  const withReference = (text) =>
+    cs.checkEnvironment(makeSkill(withFiles({ "reference/forms.md": text })));
+
+  test("a shell command, CI file, OS, or runner is a warning", () => {
+    for (const text of [
+      "Find it with `ps aux | grep app`.\n",
+      "Add a step to `.github/workflows/ci.yml`.\n",
+      "On macOS the path differs.\n",
+      "```sh\nnpm install left-pad\n```\n",
+      "Run the suite with pytest.\n",
+    ]) {
+      assert.deepEqual(ruleAndSeverity(withReference(text)), [["env-specific", cs.WARNING]], text);
+    }
+  });
+
+  test("a fence info string and a method named windows are allowed", () => {
+    assert.deepEqual(withReference("```bash\nstep one\n```\nstate.items.windows(2)\n"), []);
+  });
+});
+
+describe("evals name real reference files", () => {
+  const check = (behavior, skills = ["processing-pdfs"]) =>
+    cs.checkEvals(
+      makeSkill(),
+      times(3, scenario({ skills, expected_behavior: [behavior] })),
+      "evals/processing-pdfs.json",
+      new Set(),
+      new Set(["processing-pdfs", "other"]),
+    );
+
+  test("a renamed reference file", () => {
+    assert.deepEqual(rules(check("Reads reference/tables.md first")), new Set(["evals-reference-missing", "evals-navigation"]));
+  });
+
+  test("a multi-skill scenario is not attributed to one skill", () => {
+    const found = check("Reads reference/forms.md and reference/x.md", ["processing-pdfs", "other"]);
+    assert.ok(!rules(found).has("evals-reference-missing"));
+  });
+});
+
+describe("readme", () => {
+  const link = (name) => `[\`${name}\`](skills/${name}/SKILL.md)`;
+
+  test("every skill is linked, and every link is a skill", () => {
+    assert.deepEqual(cs.checkReadme([makeSkill()], `| ${link("processing-pdfs")} |`), []);
+    assert.deepEqual(rules(cs.checkReadme([makeSkill()], "no table")), new Set(["readme-skill"]));
+    const extra = `${link("processing-pdfs")} ${link("ghost")}`;
+    assert.match(cs.checkReadme([makeSkill()], extra)[0].message, /ghost/);
+  });
+
+  test("no README is not checked", () => {
+    assert.deepEqual(cs.checkReadme([makeSkill()], null), []);
+  });
+});
+
+// These enforce AGENTS.md's maintenance rules, so the prose need not repeat them.
+describe("repo rules", () => {
+  const here = path.dirname(new URL(import.meta.url).pathname);
+  const source = fs.readFileSync(path.join(here, "check_skills.mjs"), "utf8");
+  const testSource = fs.readFileSync(new URL(import.meta.url), "utf8");
+
+  test("every rule id has a test", () => {
+    const ids = new Set(
+      [...source.matchAll(/new Finding\(\s*[^,]+,\s*"([a-z]+(?:-[a-z]+)*)"/g)].map((m) => m[1]),
+    );
+    assert.ok(ids.size > 20, `found only ${ids.size} rule ids; the pattern is stale`);
+    const untested = [...ids].filter((id) => !testSource.includes(`"${id}"`));
+    assert.deepEqual(untested, []);
+  });
+
+  test("scripts import only Node built-ins and each other", () => {
+    for (const file of fs.readdirSync(here).filter((f) => f.endsWith(".mjs"))) {
+      const text = fs.readFileSync(path.join(here, file), "utf8");
+      for (const [, spec] of text.matchAll(/^import\s[^"']*["']([^"']+)["']/gm)) {
+        assert.ok(spec.startsWith("node:") || spec.startsWith("./"), `${file} imports ${spec}`);
+      }
+    }
+    assert.ok(!fs.existsSync(path.join(here, "..", "package.json")), "no package.json");
+  });
+
+  test("only the edges touch the disk or spawn", () => {
+    const EDGES = new Set(["walk", "loadSkill", "loadEvals", "syntaxProblem", "main", "isEntryPoint"]);
+    let current = null;
+    source.split("\n").forEach((line, index) => {
+      const fn = /^(?:export )?function (\w+)/.exec(line);
+      if (fn) current = fn[1];
+      else if (/^\S/.test(line) && !line.startsWith("}")) current = null;
+      if (/\b(?:fs|spawnSync)\b[.(]/.test(line)) {
+        assert.ok(EDGES.has(current), `line ${index + 1} touches disk in ${current ?? "top level"}`);
+      }
+    });
+  });
+});
+
+describe("rule ids the older tests matched only by message", () => {
+  test("skill-md-missing", () => {
+    const found = cs.checkFrontmatter(makeSkill(withFiles({ "SKILL.md": null })));
+    assert.deepEqual(rules(found), new Set(["skill-md-missing"]));
+  });
+
+  test("name and name-vague", () => {
+    const head = (name) => `${front(name)}# Body\n`;
+    assert.ok(rules(cs.checkFrontmatter(makeSkill({ "SKILL.md": head("PDF") }, "PDF"))).has("name"));
+    const vague = cs.checkFrontmatter(makeSkill({ "SKILL.md": head("pdf-utils") }, "pdf-utils"));
+    assert.deepEqual(rules(vague), new Set(["name-vague"]));
+  });
+
+  test("body-size", () => {
+    const skill = withSkillMd(front("processing-pdfs") + "line\n".repeat(cs.BODY_MAX_LINES));
+    assert.deepEqual(rules(cs.checkBodySize(skill)), new Set(["body-size"]));
+  });
+
+  test("unreadable", { skip: process.getuid?.() === 0 && "root reads any file" }, () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "check-skills-test-"));
+    try {
+      const skillDir = path.join(dir, "skills", "processing-pdfs");
+      fs.mkdirSync(skillDir, { recursive: true });
+      fs.writeFileSync(path.join(skillDir, "SKILL.md"), GOOD["SKILL.md"], { mode: 0o000 });
+      assert.deepEqual(rules(cs.loadSkill(skillDir, dir).findings), new Set(["unreadable"]));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
