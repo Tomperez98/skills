@@ -165,6 +165,21 @@ export function redact(text, { workspace, skills }) {
   return out;
 }
 
+// Build and dependency output: noise to a judge, and large enough to push the
+// real change past the diff cap.
+const BUILD_DIRS = /(?:^|\/)(?:target|bin|obj|node_modules|__pycache__|\.pytest_cache|dist|build|TestResults)\//;
+
+/** Drop file sections for build output from a unified diff. */
+export function stripBuildOutput(patch) {
+  return patch
+    .split(/(?=^diff --git )/m)
+    .filter((section) => {
+      const header = /^diff --git a\/(\S+) b\/(\S+)/.exec(section);
+      return !header || !BUILD_DIRS.test(header[2]);
+    })
+    .join("");
+}
+
 /** Score 0-10: probe checks passed plus rubric behaviors met, over the total. */
 export function score(probeChecks, verdicts) {
   const total = probeChecks.length + verdicts.length;
@@ -425,7 +440,7 @@ async function gradeOne(runDir, task, repoSkills) {
   const prompt = judgePrompt({
     query: task.scenario.query,
     behaviors,
-    diff: redact(fs.readFileSync(path.join(runDir, "diff.patch"), "utf8"), blind).slice(0, 80_000),
+    diff: redact(stripBuildOutput(fs.readFileSync(path.join(runDir, "diff.patch"), "utf8")), blind).slice(0, 80_000),
     final: redact(meta.final, blind).slice(0, 8_000),
   });
   // An empty directory, no tools: the judge sees only the prompt.

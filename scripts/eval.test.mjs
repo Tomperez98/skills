@@ -105,6 +105,14 @@ describe("blinding", () => {
   });
 });
 
+describe("judge input", () => {
+  test("build output is dropped from the diff", () => {
+    const section = (file) => `diff --git a/${file} b/${file}\n+x\n`;
+    const patch = [section("src/lib.rs"), section("target/debug/x"), section("tests/a/bin/y.dll"), section("binary.md")].join("");
+    assert.equal(ev.stripBuildOutput(patch), section("src/lib.rs") + section("binary.md"));
+  });
+});
+
 describe("scoring and the pre-registered rule", () => {
   test("score is hits over total on a 0-10 scale", () => {
     assert.equal(ev.score([{ ok: true }, { ok: false }], [{ met: true }, { met: true }]), 7.5);
