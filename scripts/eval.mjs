@@ -4,7 +4,7 @@
  *
  *   node scripts/eval.mjs plan                       tasks x conditions x reps; no cost
  *   node scripts/eval.mjs probe <probe-dir> <dir>    run a hidden probe in a workspace
- *   node scripts/eval.mjs run --out DIR [--only SKILL] [--jobs N]
+ *   node scripts/eval.mjs run --out DIR [--only SKILL] [--jobs N] [--baseline DIR]
  *   node scripts/eval.mjs grade --out DIR [--jobs N] blinded judge, one run at a time
  *   node scripts/eval.mjs report --out DIR           scorecard + pre-registered decisions
  *
@@ -18,6 +18,11 @@
  * settings only (no user skills, rules, plugins, or MCP servers). Then the
  * probe is copied in and run, and the judge sees only the redacted diff and
  * final message: no condition, skill text, transcript, or run metadata.
+ *
+ * Two modes. Ablation (default) runs C (no skill), B (SKILL.md only), and A
+ * (full skill) to show how much text each task needs. Shrink (`--baseline DIR`,
+ * a copy of skills/ before editing) runs A (that copy) against S (skills/ now)
+ * to check the shrunk text keeps the results. Neither mode deletes anything.
  *
  * PREREG below is the pre-registration: it is committed before any run, and
  * `decide` applies it to the medians unchanged.
@@ -42,17 +47,26 @@ export const PREREG = Object.freeze({
     B: "SKILL.md only: reference/ and assets/ removed",
     A: "the full skill: SKILL.md, reference/, assets/",
   }),
+  // Ablation (C/B/A): the smallest condition no larger one beats by `margin` is
+  // the smallest sufficient text for that task. It guides where to shrink; it
+  // never deletes a skill or a reference file.
   rule:
-    "Keep the smallest condition that no larger condition beats by at least `margin` " +
-    "median points. Keep A: change nothing. Keep B: delete the reference files the task " +
-    "routes to (named in its expected_behavior) and their links. Keep C: delete the skill. " +
-    "Runs failing the leak audit are excluded and re-run before deciding.",
+    "Report the smallest condition that no larger condition beats by at least `margin` " +
+    "median points, as guidance for shrinking. Runs failing the leak audit are excluded.",
+  // Shrink (A/S): S is the shrunk skill, A the current one (`--baseline DIR`).
+  shrinkRule:
+    "S passes a task when its median score is at least A's minus `shrinkTolerance` and " +
+    "its median probe score is at least A's minus `shrinkTolerance`. A failing task " +
+    "restores text on that task's path and re-runs; a skill is never deleted.",
+  // Under one probe check (1.25-1.67 points) and under the judge's retest noise.
+  shrinkTolerance: 1,
   // Per-run caps; a run that hits one is scored as it stands.
   maxBudgetUsd: 5,
   runTimeoutSec: 1800,
 });
 
 const ORDER = ["C", "B", "A"];
+const SHRINK = ["A", "S"];
 const REPO_SKILL_DIR = ".claude/skills";
 
 // --------------------------------------------------------------------------
@@ -73,7 +87,7 @@ export function selectTasks(evalsByStem) {
 
 /** The skill files a condition installs, as paths relative to the skill dir. */
 export function conditionFiles(relPaths, condition) {
-  if (condition === "A") return [...relPaths].sort();
+  if (condition === "A" || condition === "S") return [...relPaths].sort();
   if (condition === "B") return relPaths.includes("SKILL.md") ? ["SKILL.md"] : [];
   if (condition === "C") return [];
   throw new Error(`unknown condition ${condition}`);
@@ -92,10 +106,10 @@ export function routedReferences(scenario) {
 }
 
 /** Every run, in a seeded shuffled order so conditions interleave in time. */
-export function planRuns(tasks, reps, seed = 1) {
+export function planRuns(tasks, reps, seed = 1, conditions = ORDER) {
   const runs = [];
   for (const task of tasks) {
-    for (const condition of ORDER) {
+    for (const condition of conditions) {
       for (let rep = 1; rep <= reps; rep++) runs.push({ task: task.id, condition, rep });
     }
   }
@@ -195,7 +209,7 @@ export function median(values) {
   return xs.length % 2 ? xs[mid] : (xs[mid - 1] + xs[mid]) / 2;
 }
 
-/** The pre-registered rule: smallest condition no larger one beats by `margin`. */
+/** Smallest sufficient condition: the smallest one no larger one beats by `margin`. */
 export function decide(medians, margin = PREREG.margin) {
   for (let i = 0; i < ORDER.length; i++) {
     const here = medians[ORDER[i]];
@@ -206,11 +220,10 @@ export function decide(medians, margin = PREREG.margin) {
   return "A";
 }
 
-/** The deletions a decision calls for. */
-export function pruneActions(task, keep) {
-  if (keep === "A") return [];
-  if (keep === "C") return [`delete skills/${task.skill}`];
-  return routedReferences(task.scenario).map((ref) => `delete skills/${task.skill}/${ref}`);
+/** The pre-registered shrink rule: is the shrunk skill no worse on this task? */
+export function shrinkVerdict(base, cand, tolerance = PREREG.shrinkTolerance) {
+  const ok = (a, b) => a === null || (b !== null && b >= a - tolerance);
+  return ok(base.median, cand.median) && ok(base.probeMedian, cand.probeMedian) ? "pass" : "fail";
 }
 
 /** Last stdout line as `{checks: [...]}`, or a single failed check saying why not. */
@@ -263,11 +276,11 @@ export function judgePrompt({ query, behaviors, diff, final }) {
   ].join("\n");
 }
 
-/** Group graded runs by task and condition, and apply the rule. */
-export function scorecard(tasks, runs) {
+/** Group graded runs by task and condition, and apply the rule for the mode. */
+export function scorecard(tasks, runs, conditions = ORDER) {
   return tasks.map((task) => {
     const byCondition = {};
-    for (const c of ORDER) {
+    for (const c of conditions) {
       const mine = runs.filter((r) => r.task === task.id && r.condition === c && !r.leaks?.length);
       byCondition[c] = {
         scores: mine.map((r) => r.score),
@@ -280,9 +293,10 @@ export function scorecard(tasks, runs) {
         costUsd: mine.reduce((sum, r) => sum + (r.costUsd ?? 0), 0),
       };
     }
+    const row = { task: task.id, skill: task.skill, conditions: byCondition };
+    if (conditions.includes("S")) return { ...row, verdict: shrinkVerdict(byCondition.A, byCondition.S) };
     const medians = Object.fromEntries(ORDER.map((c) => [c, byCondition[c].median]));
-    const keep = decide(medians);
-    return { task: task.id, skill: task.skill, conditions: byCondition, keep, actions: pruneActions(task, keep) };
+    return { ...row, sufficient: decide(medians) };
   });
 }
 
@@ -336,14 +350,18 @@ function exec(cmd, args, { cwd, input, timeoutSec = 600, env } = {}) {
 const git = (cwd, ...args) =>
   exec("git", ["-c", "user.name=eval", "-c", "user.email=eval@localhost", ...args], { cwd });
 
-async function buildWorkspace(task, condition, workspace) {
+/** Where a condition's skill text comes from: A reads `baseline` when given. */
+const skillSource = (skill, condition, baseline) =>
+  condition === "A" && baseline ? path.join(baseline, skill) : path.join(ROOT, "skills", skill);
+
+async function buildWorkspace(task, condition, workspace, baseline) {
   fs.mkdirSync(workspace, { recursive: true });
   for (const entry of task.scenario.files ?? []) {
     const src = path.join(ROOT, "evals", entry);
     if (fs.statSync(src).isDirectory()) fs.cpSync(src, workspace, { recursive: true });
     else fs.copyFileSync(src, path.join(workspace, path.basename(src)));
   }
-  const skillDir = path.join(ROOT, "skills", task.skill);
+  const skillDir = skillSource(task.skill, condition, baseline);
   for (const rel of conditionFiles(listFiles(skillDir), condition)) {
     const dest = path.join(workspace, REPO_SKILL_DIR, task.skill, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -365,13 +383,13 @@ export async function runProbe(probeDir, workspace) {
   return parseProbe(r.stdout, r.timedOut ? "probe timed out" : r.stderr.slice(-300));
 }
 
-async function runOne(run, task, outDir, repoSkills) {
+async function runOne(run, task, outDir, repoSkills, baseline) {
   const dir = path.join(outDir, "runs", run.id);
   if (fs.existsSync(path.join(dir, "probe.json"))) return;
   fs.mkdirSync(dir, { recursive: true });
   // Outside this repo, so no parent AGENTS.md or CLAUDE.md is discovered.
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "skill-eval-"));
-  const start = await buildWorkspace(task, run.condition, workspace);
+  const start = await buildWorkspace(task, run.condition, workspace, baseline);
   const began = Date.now();
   const agent = await exec(
     "claude",
@@ -506,17 +524,25 @@ function loadRuns(outDir) {
   });
 }
 
-function renderReport(card, runs) {
-  const lines = ["| Task | C none | B SKILL.md | A full | Keep | Actions |", "| --- | --- | --- | --- | --- | --- |"];
+function renderReport(card, runs, conditions) {
+  const cell = (row, c) => {
+    const x = row.conditions[c];
+    return `${x.median ?? "-"} [${x.scores.join(", ")}] probe ${x.probeMedian ?? "-"}` +
+      (x.excluded ? ` (${x.excluded} excluded)` : "");
+  };
+  const shrink = conditions.includes("S");
+  const head = shrink ? ["A current", "S shrunk", "Verdict"] : ["C none", "B SKILL.md", "A full", "Smallest sufficient"];
+  const lines = [`| Task | ${head.join(" | ")} |`, `| --- | ${head.map(() => "---").join(" | ")} |`];
   for (const row of card) {
-    const cell = (c) => {
-      const x = row.conditions[c];
-      return `${x.median ?? "-"} [${x.scores.join(", ")}]${x.excluded ? ` (${x.excluded} excluded)` : ""}`;
-    };
-    lines.push(`| ${row.task} | ${cell("C")} | ${cell("B")} | ${cell("A")} | ${row.keep} | ${row.actions.join("; ") || "none"} |`);
+    const cells = conditions.map((c) => cell(row, c));
+    lines.push(`| ${row.task} | ${cells.join(" | ")} | ${shrink ? row.verdict : row.sufficient} |`);
   }
-  lines.push("", "Opened in A runs (skill files read):");
-  for (const row of card) lines.push(`- ${row.task}: ${row.conditions.A.opened.join(", ") || "nothing"} (Skill tool used in ${row.conditions.A.invoked}/${row.conditions.A.scores.length})`);
+  const reader = shrink ? "S" : "A";
+  lines.push("", `Opened in ${reader} runs (skill files read):`);
+  for (const row of card) {
+    const x = row.conditions[reader];
+    lines.push(`- ${row.task}: ${x.opened.join(", ") || "nothing"} (Skill tool used in ${x.invoked}/${x.scores.length})`);
+  }
   const leaks = runs.filter((r) => r.leaks?.length);
   lines.push("", `Leaks: ${leaks.length ? leaks.map((r) => `${r.id} ${r.leaks.join("; ")}`).join(" | ") : "none"}`);
   lines.push(`Cost: $${runs.reduce((s, r) => s + (r.costUsd ?? 0), 0).toFixed(2)} for ${runs.length} runs (judge not included)`);
@@ -532,6 +558,7 @@ export async function main(argv) {
       only: { type: "string" },
       jobs: { type: "string", default: "4" },
       reps: { type: "string" },
+      baseline: { type: "string" },
     },
   });
   const [command, ...rest] = positionals;
@@ -541,11 +568,14 @@ export async function main(argv) {
   if (values.only) tasks = tasks.filter((t) => t.skill === values.only || t.id === values.only);
   const reps = Number(values.reps ?? PREREG.reps);
   const jobs = Number(values.jobs);
+  // --baseline DIR switches to the shrink comparison: A from DIR, S from skills/.
+  const baseline = values.baseline ? path.resolve(values.baseline) : null;
+  const conditions = baseline ? SHRINK : ORDER;
 
   if (command === "plan") {
-    const runs = planRuns(tasks, reps);
+    const runs = planRuns(tasks, reps, 1, conditions);
     for (const t of tasks) console.log(`${t.id}: ${t.scenario.probe} refs=${routedReferences(t.scenario).join(",")}`);
-    console.log(`${runs.length} runs (${tasks.length} tasks x ${ORDER.length} conditions x ${reps} reps)`);
+    console.log(`${runs.length} runs (${tasks.length} tasks x ${conditions.join("/")} x ${reps} reps)`);
     return 0;
   }
   if (command === "probe") {
@@ -562,10 +592,10 @@ export async function main(argv) {
   const outDir = path.resolve(values.out);
   const byId = new Map(tasks.map((t) => [t.id, t]));
   if (command === "run") {
-    const plan = planRuns(selectTasks(evals), reps).filter((r) => byId.has(r.task));
+    const plan = planRuns(selectTasks(evals), reps, 1, conditions).filter((r) => byId.has(r.task));
     fs.mkdirSync(outDir, { recursive: true });
-    fs.writeFileSync(path.join(outDir, "prereg.json"), JSON.stringify({ PREREG, plan }, null, 2));
-    await pool(plan, jobs, (run) => runOne(run, byId.get(run.task), outDir, repoSkills));
+    fs.writeFileSync(path.join(outDir, "prereg.json"), JSON.stringify({ PREREG, conditions, baseline, plan }, null, 2));
+    await pool(plan, jobs, (run) => runOne(run, byId.get(run.task), outDir, repoSkills, baseline));
     return 0;
   }
   if (command === "grade") {
@@ -575,9 +605,11 @@ export async function main(argv) {
   }
   if (command === "report") {
     const runs = loadRuns(outDir).filter((r) => byId.has(r.task));
-    const card = scorecard(tasks, runs);
+    const prereg = path.join(outDir, "prereg.json");
+    const used = fs.existsSync(prereg) ? JSON.parse(fs.readFileSync(prereg, "utf8")).conditions ?? ORDER : ORDER;
+    const card = scorecard(tasks, runs, used);
     fs.writeFileSync(path.join(outDir, "scorecard.json"), JSON.stringify(card, null, 2));
-    console.log(renderReport(card, runs));
+    console.log(renderReport(card, runs, used));
     return 0;
   }
   console.error("usage: node scripts/eval.mjs plan|probe|run|grade|report [--out DIR]");

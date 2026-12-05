@@ -134,13 +134,23 @@ describe("scoring and the pre-registered rule", () => {
     assert.equal(ev.decide({ C: null, B: 5, A: 5 }), "B");
   });
 
-  test("actions follow the decision", () => {
-    assert.deepEqual(ev.pruneActions(task, "A"), []);
-    assert.deepEqual(ev.pruneActions(task, "B"), [
-      "delete skills/writing-code/reference/crash-only.md",
-      "delete skills/writing-code/reference/tests.md",
-    ]);
-    assert.deepEqual(ev.pruneActions(task, "C"), ["delete skills/writing-code"]);
+  test("a shrink passes when score and probe stay within the tolerance", () => {
+    const at = (median, probeMedian) => ({ median, probeMedian });
+    assert.equal(ev.shrinkVerdict(at(8, 10), at(7, 9)), "pass");
+    assert.equal(ev.shrinkVerdict(at(8, 10), at(9, 8.75)), "fail", "a lost probe check fails");
+    assert.equal(ev.shrinkVerdict(at(8, 10), at(6.9, 10)), "fail");
+    assert.equal(ev.shrinkVerdict(at(8, 10), at(null, 10)), "fail", "no shrunk runs is not a pass");
+  });
+
+  test("shrink mode compares A with S", () => {
+    const run = (condition, score, probeScore) => ({ task: task.id, condition, score, probeScore, leaks: [] });
+    const [row] = ev.scorecard([task], [run("A", 8, 10), run("S", 8, 10)], ["A", "S"]);
+    assert.equal(row.verdict, "pass");
+    assert.equal(row.sufficient, undefined);
+  });
+
+  test("S installs the whole skill", () => {
+    assert.deepEqual(ev.conditionFiles(["SKILL.md", "reference/a.md"], "S"), ["SKILL.md", "reference/a.md"]);
   });
 
   test("leaked runs are excluded from the medians", () => {
@@ -148,7 +158,7 @@ describe("scoring and the pre-registered rule", () => {
     const [row] = ev.scorecard([task], [run("C", 2), run("C", 9, ["skill writing-code visible"]), run("B", 2), run("A", 2)]);
     assert.deepEqual(row.conditions.C.scores, [2]);
     assert.equal(row.conditions.C.excluded, 1);
-    assert.equal(row.keep, "C");
+    assert.equal(row.sufficient, "C");
   });
 });
 
