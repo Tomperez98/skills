@@ -1,6 +1,6 @@
 # README
 
-Part of the writing-docs skill. The core rules in [SKILL.md](../SKILL.md) still apply.
+Part of writing-docs: the rules in [SKILL.md](../SKILL.md) apply.
 
 - Order the top of the file: the hero (one line of what the reader can *do*, plus a snippet, image, or benchmark that proves it), then what it is, then install. If a snippet can show it, the snippet is the hero.
 - Use a one-line TL;DR, headings that state mini-claims, and code blocks as proofs.

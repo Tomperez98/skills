@@ -1,6 +1,6 @@
 # Landing page and positioning
 
-Part of the writing-docs skill. The core rules in [SKILL.md](../SKILL.md) still apply.
+Part of writing-docs: the rules in [SKILL.md](../SKILL.md) apply.
 
 - Write positioning before copy: the competitive alternative (what the reader would do without you), your differentiated value, and who cares most. If you can't state these, the page will waffle.
 - Hero: one task headline, one subhead with the differentiated value, one snippet that shows it working, then a single call to action. The snippet is the claim.

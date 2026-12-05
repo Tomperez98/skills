@@ -5,11 +5,11 @@ description: Applies rules for developer-facing writing - READMEs, API reference
 
 # Writing docs
 
-Rules for READMEs, API references, tutorials, changelogs, landing pages, and docs as a growth channel. These rules are language-, framework-, and tool-agnostic. If another workflow skill is active, it owns the steps. Apply these rules inside each step. On conflict between a workflow skill's writing advice and these rules, these rules win. Say so when you override one.
+Tool-agnostic rules for developer-facing writing. An active workflow skill owns the steps; apply these rules inside each. On conflict over writing advice these rules win; say so when you override one.
 
 **One rule: lead with the reader's task, win the 10-second skim, and never mislead.**
 - Write the title, first sentence, and first example in the reader's task vocabulary ("retry a failed request"), not your feature list.
-- Readers skim the TL;DR, the first image, the headings, and the code. If the page tells its story through those alone, it's done; if it needs the prose, it isn't. Something that runs proves more than a paragraph.
+- Readers skim the TL;DR, the first image, the headings, and the code. The page is done only when those alone tell its story. Something that runs proves more than a paragraph.
 - No clickbait, no superlative you can't show, no overselling. Cut company history, adjective pile-ups ("powerful, flexible, robust"), and every sentence that doesn't serve the reader's task.
 - When the artifact is ambiguous and the user isn't reachable, write the one the request names and state the assumption at the top.
 - When editing existing prose, first list the facts that must survive (numbers, commands, qualifiers, caveats), then check the new version keeps each one.

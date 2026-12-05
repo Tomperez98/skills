@@ -5,9 +5,9 @@ description: Applies rules for commits and pull requests, CI pipelines, compatib
 
 # Shipping changes
 
-Rules for CI, compatibility, releases, publishing, rollout, and watching main. These rules are language-, framework-, and tool-agnostic. Examples are pseudocode, so translate the shape to the project's stack, and let repo conventions decide mechanics. If another workflow skill is active, it owns the steps. Apply these rules inside each step. On conflict between a workflow skill's shipping advice and these rules, these rules win. Say so when you override one.
+Tool-agnostic rules; examples are pseudocode, so translate them to the project's stack and let repo conventions decide mechanics. An active workflow skill owns the steps; apply these rules inside each. On conflict over shipping advice these rules win; say so when you override one.
 
-**One rule: keep main releasable and make every release boring: scripted, re-runnable, verified.** Any commit on main could ship as it is. The only manual parts are the decisions: which commit, and "go". A release that fails halfway runs again without burning a version. Verification reads what users get, not what you meant to ship. Pipelines follow the code rule too: a broken precondition (the version already holds different bytes, the tests didn't run) is a bug, so stop loudly. A network or registry failure is expected, so retry it with bounds or report it.
+**One rule: keep main releasable and make every release boring: scripted, re-runnable, verified.** Any commit on main could ship as it is. The only manual parts are the decisions: which commit, and "go". A release that fails halfway runs again without burning a version. Verification reads what users get, not what you meant to ship. A broken precondition (the version already holds different bytes, the tests didn't run) is a bug: stop loudly. A network or registry failure is expected: retry with bounds or report it.
 
 ## Terms
 - **Contract:** what users rely on, in two layers. **Shape** is the schema and signatures. **Behavior** is what the system does with a well-formed call. A **promise** is one behavior rule: `"<situation> → <outcome>"`.
@@ -18,22 +18,22 @@ Rules for CI, compatibility, releases, publishing, rollout, and watching main. T
 
 ## Load when the task matches
 Read the whole file before starting that part of the task:
-- Commit messages, splitting commits, branches, PR size and description → [reference/commits-and-prs.md](reference/commits-and-prs.md)
+- Writing a commit message, splitting commits, branches, PR size and description → [reference/commits-and-prs.md](reference/commits-and-prs.md)
 - CI config, test tiers, pinning toolchains or actions, job permissions, flaky tests → [reference/ci.md](reference/ci.md)
-- Schema or API changes, breaking-change detection, deprecation, executable specs → [reference/compatibility.md](reference/compatibility.md)
+- Changing a released API, parameter, or schema (renaming, removing, deprecating), breaking-change detection, executable specs → [reference/compatibility.md](reference/compatibility.md)
 - PR labels by contract impact, spec owners, verdict jobs → [reference/review-routing.md](reference/review-routing.md)
 - Post-merge suites, performance trends, scheduled validation, failure tracking, alerts and paging → [reference/watching-main.md](reference/watching-main.md)
-- Version bumps, release checklists, cadence, tagging, fixing a bad release → [reference/releases.md](reference/releases.md)
+- Version bumps, changelog entry for a release, release checklists, cadence, tagging, fixing a bad release → [reference/releases.md](reference/releases.md)
 - Build and publish scripts, registries, manifests, release credentials, verifying a publish → [reference/publishing.md](reference/publishing.md)
 - Deploying a running service, feature flags, canary, rollback plans, error budgets → [reference/deploys.md](reference/deploys.md)
-- Schema migrations, backfills, renaming or dropping fields, removing or deprecating code → [reference/migrations.md](reference/migrations.md)
+- Stored-data migrations (renaming or dropping a column, table, or stored field), backfills, removing or deprecating unused code, endpoints, or flags → [reference/migrations.md](reference/migrations.md)
 - Several services, deploy order, version windows, data and event migration → [reference/rollout.md](reference/rollout.md)
 
 ## Before finishing
 Review the change against this list. Fix each miss and re-check until the list is clean:
-- [ ] Every one-way door (publish, declared break, re-tag, overwrite, dropping data, force-push) stops and asks first.
+- [ ] Every one-way door (see Terms) stops and asks first.
 - [ ] Every release step is scripted, checks whether it already ran, and runs again safely.
 - [ ] A broken precondition stops loudly. Network and registry failures retry with a bound, then fail clearly.
 - [ ] Each tool, dependency, and action is pinned in one place that a laptop and CI both read.
-- [ ] Verification reads what users get, not what you meant to ship.
+- [ ] Verification reads what users get.
 - [ ] Each reference file the task matched was read and applied.

@@ -1,170 +1,85 @@
 # Accordant Quick Reference
 
-Part of the testing-with-accordant skill. The core rules in [SKILL.md](../SKILL.md) still apply and win on conflict. Adapted from [microsoft/accordant](https://github.com/microsoft/accordant/tree/main/agent/skills/quickref) (MIT, see [NOTICE.md](../NOTICE.md)).
+Adapted from [microsoft/accordant](https://github.com/microsoft/accordant/tree/main/agent/skills/quickref) (MIT, see [NOTICE.md](../NOTICE.md)). [SKILL.md](../SKILL.md) wins on conflict.
+
+Signatures only. `using Microsoft.Accordant;` from `dotnet add package Microsoft.Accordant`.
 
 ## Contents
-- [State Definition](#state-definition)
-- [Create a Spec](#create-a-spec)
-- [Define Operations](#define-operations)
-- [Expected Outcomes](#expected-outcomes)
-- [State Transitions](#state-transitions)
-- [Async Operations](#async-operations)
-- [Bind Execution](#bind-execution)
-- [Test Generation](#test-generation)
-- [Concurrent Tests](#concurrent-tests)
-- [Manual Conformance Testing](#manual-conformance-testing)
+- [State and spec](#state-and-spec)
+- [Operations](#operations)
+- [Expected outcomes](#expected-outcomes)
+- [State transitions](#state-transitions)
+- [Binding](#binding)
+- [Generating and running](#generating-and-running)
+- [Manual conformance](#manual-conformance)
 - [Visualization](#visualization)
-- [TestGenerationOptions](#testgenerationoptions)
-- [Test Case Algorithms](#test-case-algorithms)
-- [Common Operation Pattern](#common-operation-pattern)
-- [Namespace](#namespace)
-- [NuGet Package](#nuget-package)
+- [Operation template](#operation-template)
 
-## State Definition
+## State and spec
 
 ```csharp
 [State]
 public partial class MyState
 {
     public Dictionary<string, decimal> Balances { get; set; } = new();
-    public Dictionary<string, UserState> Users { get; set; } = new();
+    public Dictionary<string, UserState> Users { get; set; } = new();  // UserState is also [State] partial
 }
 
-[State]
-public partial class UserState
-{
-    public string Name { get; set; } = string.Empty;
-    public List<string> Tags { get; set; } = new();
-}
+var spec = new Spec<MyState>().WithJsonPrinters();  // WithJsonPrinters: optional, readable logs
 ```
 
-## Create a Spec
+## Operations
 
 ```csharp
-var spec = new Spec<MyState>()
-    .WithJsonPrinters();  // Optional: nice logging
-```
-
-## Define Operations
-
-### Inline Syntax
-
-```csharp
-spec.Operation<TRequest, TResponse>("OperationName", (request, state) =>
-{
-    // Return ExpectedOutcomes
-});
-```
-
-### Examples
-
-```csharp
-// Simple request (single value)
-spec.Operation<string, ApiResult<User>>("GetUser", (userId, state) => { ... });
-
-// Tuple request (multiple values)
+spec.Operation<TRequest, TResponse>("OperationName", (request, state) => { /* return ExpectedOutcomes */ });
+spec.Operation<string, ApiResult<User>>("GetUser", (userId, state) => { ... });              // single value
 spec.Operation<(string Id, decimal Amount), ApiResult<decimal>>("Deposit", (request, state) =>
 {
-    var (id, amount) = request;  // Destructure
-    // ...
+    var (id, amount) = request;                                                              // tuple
+    ...
 });
-
-// Class-based request
-spec.Operation<CreateUserRequest, ApiResult<User>>("CreateUser", (request, state) => { ... });
+spec.Operation<CreateUserRequest, ApiResult<User>>("CreateUser", (request, state) => { ... }); // class
 ```
 
-## Expected Outcomes
-
-### Basic Expectation
+## Expected outcomes
 
 ```csharp
-Expect.That<TResponse>(response => /* predicate */)
-```
-
-### With Explanation (Recommended)
-
-```csharp
-Expect.That<ApiResult<decimal>>(
-    r => r.IsSuccess && r.Data == expectedValue,
-    $"Expected success with value {expectedValue}")
-```
-
-### With ValidationResult
-
-```csharp
-Expect.That<User>(response =>
-{
-    if (response.Name != expected)
-        return ValidationResult.Invalid($"Name mismatch: {response.Name}");
-    return ValidationResult.Valid();
-})
-```
-
-### Exception Expectation
-
-```csharp
+Expect.That<TResponse>(r => /* predicate */)
+Expect.That<ApiResult<decimal>>(r => r.IsSuccess && r.Data == expected, $"Expected success with value {expected}")
+Expect.That<User>(r => r.Name != expected
+    ? ValidationResult.Invalid($"Name mismatch: {r.Name}")
+    : ValidationResult.Valid())
 Expect.Throws<NotFoundException>("Resource not found")
-```
-
-### Multiple Valid Outcomes
-
-```csharp
 Expect.OneOf(
     Expect.That<T>(r => /* outcome 1 */).ThenState(...),
-    Expect.That<T>(r => /* outcome 2 */).SameState(),
-    Expect.That<T>(r => /* outcome 3 */).ThenState(...)
-)
+    Expect.That<T>(r => /* outcome 2 */).SameState())
 ```
 
-## State Transitions
-
-### No Change
+## State transitions
 
 ```csharp
 .SameState()
-```
-
-### State Changes
-
-```csharp
 .ThenState<MyState>(nextState => nextState.Items[id] = newValue)
-```
-
-### Response-Dependent State
-
-```csharp
 .ThenState<MyState>(
-    (TResponse response, MyState nextState) =>
-        nextState.Items[response.Id] = new Item { ... },
+    (TResponse response, MyState nextState) => nextState.Items[response.Id] = new Item { ... },
     mock: () => new TResponse { Id = Guid.NewGuid().ToString() })
-```
-
-## Async Operations
-
-```csharp
 .ThenState<MyState>(next => next.Jobs[id] = JobStatus.Pending)
 .Triggers(AsyncOperation.Create<MyState>(
     isTerminal: s => s.Jobs[id] != JobStatus.Pending,
     transitions: new Action<MyState>[] {
         next => next.Jobs[id] = JobStatus.Completed,
-        next => next.Jobs[id] = JobStatus.Failed
-    }
-))
+        next => next.Jobs[id] = JobStatus.Failed }))
 ```
 
-## Bind Execution
+## Binding
 
 ```csharp
 spec.ExecuteWith<ApiClient>()
-    .Bind<TRequest, TResponse>("OperationName",
-        (client, request) => client.Method(request).Result)
-    .BindAsync<TRequest, TResponse>("AsyncOperation",
-        async (client, request) => await client.MethodAsync(request));
+    .BindAsync<TRequest, TResponse>("AsyncOperation", async (client, request) => await client.MethodAsync(request))
+    .Bind<TRequest, TResponse>("SyncOperation", (client, request) => client.Method(request));  // synchronous methods only
 ```
 
-## Test Generation
-
-### Define Inputs
+## Generating and running
 
 ```csharp
 var inputs = new InputSet
@@ -172,51 +87,33 @@ var inputs = new InputSet
     spec.GetOperation<string, ApiResult<User>>("CreateUser").With("alice", "Create Alice"),
     spec.GetOperation<(string, decimal), ApiResult<decimal>>("Deposit").With(("alice", 100m), "Deposit 100"),
 };
-```
 
-### Generate Tests
-
-```csharp
 var testCases = spec.GenerateTests(initialState, inputs, new TestGenerationOptions
 {
-    MaxDepth = 5,
-    StateConstraint = state => ((MyState)state).Items.Count <= 3
+    MaxDepth = 5,                                              // max sequence length, default 5
+    StateConstraint = state => ((MyState)state).Items.Count <= 3, // prune states, default none
+    MaxConcurrencyLevel = 3,                                   // concurrent ops, default 3
+    SequentialTestCaseAlgorithm = SequentialTestCaseAlgorithms.StateCoverage, // default
+    // SequentialTestCaseAlgorithms.CreateTransitionCoverage(maxSequenceLength: 4)
+    // SequentialTestCaseAlgorithms.CreateRandomWalk(numberOfWalks: 100, maxWalkLength: 8, seed: 42)
 });
-```
+var concurrentTestCases = spec.GenerateConcurrentTests(initialState, inputs, new TestGenerationOptions { MaxDepth = 4 });
 
-### Run Tests
-
-```csharp
 var context = spec.CreateTestingContext();
 context.Register(new ApiClient(httpClient));
-
 var results = await spec.RunTests(context, initialState, testCases, new TestExecutionOptions
 {
     BeforeEachAsync = async _ => await ResetDatabase()
 });
-
 Assert.That(results.All(r => r.Success));
 ```
 
-## Concurrent Tests
-
-```csharp
-var concurrentTestCases = spec.GenerateConcurrentTests(initialState, inputs,
-    new TestGenerationOptions { MaxDepth = 4 });
-
-var results = await spec.RunTests(context, initialState, concurrentTestCases,
-    new TestExecutionOptions { ... });
-```
-
-## Manual Conformance Testing
+## Manual conformance
 
 ```csharp
 var stateProfile = new StateProfile(initialState);
-
 var response = await client.CreateUser("alice");
-(bool isValid, string message, stateProfile) = 
-    spec.Allows(createUserOp, "alice", response, stateProfile);
-
+(bool isValid, string message, stateProfile) = spec.Allows(createUserOp, "alice", response, stateProfile);
 Assert.IsTrue(isValid, message);
 ```
 
@@ -224,66 +121,21 @@ Assert.IsTrue(isValid, message);
 
 ```csharp
 var dot = spec.VisualizeStateSpace(initialState, inputs, options);
-File.WriteAllText("graph.dot", dot);
-// Convert: dot -Tpng graph.dot -o graph.png
+File.WriteAllText("graph.dot", dot);  // dot -Tpng graph.dot -o graph.png
 ```
 
-## TestGenerationOptions
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `MaxDepth` | int | 5 | Max sequence length |
-| `StateConstraint` | Func<State, bool> | null | Prune states |
-| `MaxConcurrencyLevel` | int | 3 | Concurrent ops |
-| `SequentialTestCaseAlgorithm` | delegate | StateCoverage | Walk algorithm |
-
-## Test Case Algorithms
-
-```csharp
-// State coverage (default)
-SequentialTestCaseAlgorithms.StateCoverage
-
-// Transition coverage
-SequentialTestCaseAlgorithms.CreateTransitionCoverage(maxSequenceLength: 4)
-
-// Random walk
-SequentialTestCaseAlgorithms.CreateRandomWalk(numberOfWalks: 100, maxWalkLength: 8, seed: 42)
-```
-
-## Common Operation Pattern
+## Operation template
 
 ```csharp
 spec.Operation<(string Id, decimal Amount), ApiResult<decimal>>("Withdraw", (request, state) =>
 {
     var (accountId, amount) = request;
-    
-    // Guard 1: Resource exists?
-    if (!state.Accounts.TryGetValue(accountId, out var balance))
-        return Expect.That<ApiResult<decimal>>(r => r.IsNotFound, "Account not found")
-               .SameState();
-    
-    // Guard 2: Business rule
-    if (balance < amount)
-        return Expect.That<ApiResult<decimal>>(r => r.IsBadRequest, "Insufficient funds")
-               .SameState();
-    
-    // Success path
-    var newBalance = balance - amount;
-    return Expect.That<ApiResult<decimal>>(
-               r => r.IsSuccess && r.Data == newBalance,
-               $"Expected new balance {newBalance}")
+    if (!state.Accounts.TryGetValue(accountId, out var balance))     // guard: exists?
+        return Expect.That<ApiResult<decimal>>(r => r.IsNotFound, "Account not found").SameState();
+    if (balance < amount)                                            // guard: business rule
+        return Expect.That<ApiResult<decimal>>(r => r.IsBadRequest, "Insufficient funds").SameState();
+    var newBalance = balance - amount;                               // success last
+    return Expect.That<ApiResult<decimal>>(r => r.IsSuccess && r.Data == newBalance, $"Expected new balance {newBalance}")
            .ThenState<BankState>(next => next.Accounts[accountId] = newBalance);
 });
-```
-
-## Namespace
-
-```csharp
-using Microsoft.Accordant;
-```
-
-## NuGet Package
-
-```bash
-dotnet add package Microsoft.Accordant
 ```

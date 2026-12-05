@@ -1,11 +1,11 @@
 ---
 name: testing-with-stateright
-description: Applies Stateright, a Rust model checker and actor library, to exhaustively check distributed and concurrent protocols across every message ordering, redelivery, loss, crash, and timer firing within stated bounds. Use when writing or reviewing a Stateright model or actor system (Actor, Model, ActorModel, Property, always, sometimes, eventually), choosing a Network, lossy_network, or max_crashes, checking linearizability or sequential consistency with LinearizabilityTester, RegisterActor, or SequentialSpec, picking spawn_bfs, spawn_dfs, spawn_simulation, symmetry, target_max_depth, or Stateright Explorer, reading a counterexample Path, testing the spawned actors over a real network with injected faults, debugging a model that passes too easily, never finishes, or explodes in states, or model checking consensus, replication, leader election, two-phase commit, a CRDT, a lock, or thread interleavings, in Rust or as an abstract design of a system written in another language.
+description: Applies Stateright, a Rust model checker and actor library, to exhaustively check distributed and concurrent protocols across every message ordering, redelivery, loss, crash, and timer firing within stated bounds. Use when writing or reviewing a Stateright model or actor system (Actor, Model, ActorModel, Property, always, sometimes, eventually), choosing a Network, lossy_network, or max_crashes, checking linearizability or sequential consistency with LinearizabilityTester, RegisterActor, or SequentialSpec, picking spawn_bfs, spawn_dfs, spawn_simulation, symmetry, Representative, target_max_depth, or Stateright Explorer, reading a counterexample Path, testing the spawned actors over a real network with injected faults, debugging a model that passes too easily, never finishes, or explodes in states, or model checking consensus, replication, leader election, two-phase commit, a CRDT, a lock, or thread interleavings, in Rust or as an abstract design of a system in another language.
 ---
 
 # Testing with Stateright
 
-Stateright is the default for exhaustive model checking of a protocol. The checker visits every state the model can reach within its bounds and evaluates every property in each one, so a pass covers all behaviors inside the bounds and none outside them. If another workflow skill is active, it owns the steps. Apply these rules inside each step. For general test rules (mutants, determinism), writing-code's tests reference applies too. Generated request sequences against one service's API belong to testing-with-accordant. Stateright is for the protocol between nodes, replicas, or threads, where bugs hide in orderings.
+Stateright is the default for exhaustive model checking of a protocol between nodes, replicas, or threads, where bugs hide in orderings. A pass covers every behavior inside the model's bounds and none outside them. If another workflow skill is active, it owns the steps; apply these rules inside each step. General test rules (mutants, determinism) come from writing-code's tests reference. Generated request sequences against one service's API belong to testing-with-accordant.
 
 **One rule: a model proves only what it can reach.** Every bound, network assumption, and abstraction removes behaviors, and a safety property holds vacuously over behaviors the model never produces. Every model ships with `sometimes` properties showing the interesting states are reached, a mutant showing each safety property can fail, and a stated bound.
 
@@ -17,12 +17,12 @@ Stateright is the default for exhaustive model checking of a protocol. The check
 ## Writing the model
 - State holds only what changes which behaviors are possible. Delays, metrics, log text, and timestamps that only order events stay out: they add states without adding behaviors.
 - Use canonical, hashable collections: `BTreeMap`/`BTreeSet`, or `stateright::util::HashableHashMap`/`HashableHashSet`. Never a `Vec` used as a set, never `std::collections::HashMap` (it has no `Hash`). Two states that mean the same thing must hash the same, or the checker explores both.
-- Bound everything that grows (clients, operations per client, terms, ballots, retries) in the model's config, so the bound is visible and reported. Checker targets are a fallback, with the caveats below.
+- Bound everything that grows (clients, operations per client, terms, ballots, retries) in the model's config, so the bound is visible and reported. Checker targets are a fallback (caveats below).
 - Start with the smallest config that can show the bug class (one server and two clients, or two replicas and two clients, one operation each). Get it green, then grow. Some anomalies need three concurrent clients or two operations per client.
 - Model the network as weak as the deployed one allows. A stronger assumption needs a mechanism that enforces it in production. Read [reference/network-and-faults.md](reference/network-and-faults.md).
-- Every input and output goes through the actor API: messages, timers, `choose_random`, `save`. A handler that reads a clock, socket, file, environment, or random generator directly is invisible to the checker, so effects become request and result messages handled by an adapter.
+- Every input and output goes through the actor API: messages, timers, `choose_random`, `save`. A handler that reads a clock, socket, file, environment, or random generator directly is invisible to the checker; make effects request and result messages handled by an adapter.
 - Handlers, `actions`, and `next_state` are deterministic: the same state yields the same steps in the same order. No iteration over `std` hash collections, no clocks, no thread-local randomness.
-- Call `state.to_mut()` only on a real change. An untouched `Cow` marks the step as a no-op that the checker prunes, and an unconditional `to_mut()` clones every state.
+- Call `state.to_mut()` only on a real change. An untouched `Cow` marks the step a no-op that the checker prunes; an unconditional `to_mut()` clones every state.
 - Properties are `fn` pointers, not closures, so they can't capture variables. Read configuration through the model argument: `|model, state| state.actor_states.len() == model.cfg.server_count`.
 - Ask the user what the protocol promises (linearizable, sequentially consistent, eventually convergent) and which faults it must survive (redelivery, loss, crashes, restarts). Never invent a guarantee or a fault model into a property.
 
@@ -32,9 +32,9 @@ Stateright is the default for exhaustive model checking of a protocol. The check
 - Treat `eventually` as a bounded check. BFS and DFS miss violations on cycles and DAG joins, so rely on them for it only in an acyclic, bounded model. Simulation does report a walk that loops. Read [reference/properties.md](reference/properties.md).
 
 ## Where Stateright surprises you
-Each of these was confirmed against stateright 0.31.0. These override intuition and the upstream examples:
+Each was confirmed against stateright 0.31.0 and overrides intuition and the upstream examples:
 - `ActorModel::new` defaults to an unordered duplicating network: every message stays deliverable forever. Choose the network explicitly with `init_network` in every model.
-- `.symmetry()` works with `spawn_dfs` and `spawn_simulation`. `spawn_bfs`, `spawn_on_demand`, and Explorer ignore it silently.
+- `.symmetry()` works only with `spawn_dfs` and `spawn_simulation`. `spawn_bfs`, `spawn_on_demand`, and Explorer ignore it silently, so `unique_state_count` doesn't drop. A correct `Representative` must also rewrite every entity index stored inside other values (messages, per-entity vectors), or the reduction silently skips real states. Before adding or debugging symmetry, read the Symmetry reduction section of [reference/abstract-models.md](reference/abstract-models.md).
 - `.timeout()` stops a checker only with `.threads(2)` or more. Single-threaded BFS and DFS ignore it, and on an unbounded model they run until memory runs out. Bound the model instead.
 - A run stopped by `timeout`, `target_state_count`, or `target_max_depth` still reports `is_done()`, and `assert_properties` then passes. That pass covers only the states visited. Report the bound and the state count, never "verified".
 - `target_max_depth(n)` evaluates properties only on paths of at most n-2 actions. States at the bound are generated but never checked.
@@ -49,20 +49,20 @@ Each of these was confirmed against stateright 0.31.0. These override intuition 
 Copy this checklist and follow it in order:
 1. Read the protocol, its design notes, and existing tests. With the user, write down each guarantee and the fault model.
 2. Add the crate with `cargo add stateright` and keep the resolved version. It is pre-1.0, and minor releases change the `Actor` trait. Run checks as tests in a release build (`cargo test --release`). Debug builds are many times slower.
-3. Write messages, state, and handlers (or `Model`). Put every size knob in one config struct with an `into_model()` builder, so tests and the explorer build the same model.
+3. Write messages, state, and handlers (or `Model`). Put every size knob in one config struct with an `into_model()` builder, so tests and Explorer build the same model.
 4. Set the network explicitly. Add the `always` properties, a `sometimes` for each outcome, and the history recorders if a consistency model applies.
-5. Check the smallest config with `spawn_dfs().join()`, call `assert_properties()`, and pin `unique_state_count()` in the test. On failure, read [reference/debugging.md](reference/debugging.md). Fix the protocol, the model, or the property, and re-run until green. A real protocol bug goes to the user with the counterexample path.
+5. Check the smallest config with `spawn_dfs().join()`, call `assert_properties()`, and pin `unique_state_count()` in the test. On failure, read [reference/debugging.md](reference/debugging.md), fix the protocol, model, or property, and re-run until green. A real protocol bug goes to the user with the counterexample path.
 6. Break the protocol on purpose (skip a quorum check, drop deduplication) behind a config flag, and keep a test asserting the checker finds the counterexample.
 7. Grow the bounds one at a time. When a run gets slow or never ends, read [reference/checking.md](reference/checking.md). Larger configs become release-only tests (`#[cfg_attr(debug_assertions, ignore)]`).
 8. For actors that ship, add a network test: run the real binary on loopback behind a fault-injecting proxy, and judge the recorded history with the same tester. Read [reference/testing-on-a-network.md](reference/testing-on-a-network.md).
 9. Report what was checked: config, network, faults, bound, state count, and what the network test sampled.
 
-The starter is a complete, compiling example: `assets/starter/lib.rs` (a register server checked for linearizability under redelivery, with a pinned count and a mutant), `assets/starter/main.rs` (the same actor on a real socket), `assets/starter/network.rs` (network tests of that binary: a fault proxy, a recorded history judged by `LinearizabilityTester`, a mutant, and a replayed model counterexample), and `assets/starter/Cargo.toml`. Read them for the shape and adapt them to the user's protocol. Don't copy them in verbatim.
+The starter compiles; read it for the shape and adapt it to the user's protocol, don't copy it verbatim: `assets/starter/lib.rs` (a register server checked for linearizability under redelivery, with a pinned count and a mutant), `assets/starter/main.rs` (the same actor on a real socket), `assets/starter/network.rs` (network tests of that binary: a fault proxy, a history judged by `LinearizabilityTester`, a mutant, a replayed model counterexample), and `assets/starter/Cargo.toml`.
 
 ## Load when the task matches
 Read the whole file before starting that part of the task:
 - Writing actors, handlers, timers, random choices, crash and recovery storage, peer ids, I/O adapters, running actors for real → [reference/actors.md](reference/actors.md)
-- Writing a `Model` by hand, thread interleavings, abstract designs, `within_boundary`, symmetry reduction with `Representative` → [reference/abstract-models.md](reference/abstract-models.md)
+- Writing a `Model` by hand, thread interleavings, abstract designs, `within_boundary`, symmetry reduction (`.symmetry()`, `Representative`, `RewritePlan`, a state count symmetry doesn't shrink) → [reference/abstract-models.md](reference/abstract-models.md)
 - Choosing ordered, duplicating, or lossy networks, crashes, the ordered reliable link, matching assumptions to production → [reference/network-and-faults.md](reference/network-and-faults.md)
 - Writing `always`/`sometimes`/`eventually`, history, `LinearizabilityTester`, custom `SequentialSpec`, CRDT convergence → [reference/properties.md](reference/properties.md)
 - Choosing BFS, DFS, or simulation, bounds, threads, timeouts, CI tiers, state explosion → [reference/checking.md](reference/checking.md)

@@ -1,51 +1,21 @@
 # Concurrency Testing in Accordant
 
-Part of the testing-with-accordant skill. The core rules in [SKILL.md](../SKILL.md) still apply and win on conflict. Adapted from [microsoft/accordant](https://github.com/microsoft/accordant/tree/main/agent/skills/concurrency) (MIT, see [NOTICE.md](../NOTICE.md)).
+Adapted from [microsoft/accordant](https://github.com/microsoft/accordant/tree/main/agent/skills/concurrency) (MIT, see [NOTICE.md](../NOTICE.md)). [SKILL.md](../SKILL.md) wins on conflict.
 
 ## Contents
-- [The Problem: Race Conditions](#the-problem-race-conditions)
 - [Linearizability](#linearizability)
-- [Defining the Spec](#defining-the-spec)
-- [Running Concurrent Tests](#running-concurrent-tests)
-- [How Concurrent Tests Work](#how-concurrent-tests-work)
-- [MaxConcurrencyLevel](#maxconcurrencylevel)
-- [Finding the Bug](#finding-the-bug)
-- [Fixing Race Conditions](#fixing-race-conditions)
-- [Common Race Condition Patterns](#common-race-condition-patterns)
-- [Test Case Structure](#test-case-structure)
-- [Best Practices](#best-practices)
-
-Accordant can test concurrent operations to find race conditions. It runs operations simultaneously and validates that results are **linearizable** — explainable by some sequential ordering.
-
-## The Problem: Race Conditions
-
-Consider a booking system where each slot can only be booked once:
-
-```
-Slot "9am" is available.
-
-Concurrent requests:
-  - Alice: BookSlot("9am")
-  - Bob: BookSlot("9am")
-
-Valid outcomes (one must fail):
-  ✓ Alice succeeds, Bob gets Conflict
-  ✓ Bob succeeds, Alice gets Conflict
-
-Invalid outcome (BUG!):
-  ✗ Both succeed — double booking!
-```
+- [Spec](#spec)
+- [Running concurrent tests](#running-concurrent-tests)
+- [How a concurrent test is checked](#how-a-concurrent-test-is-checked)
+- [Reading a failure](#reading-a-failure)
+- [Race patterns and fixes](#race-patterns-and-fixes)
+- [Best practices](#best-practices)
 
 ## Linearizability
+Accordant runs operations simultaneously and checks that the results are **linearizable**: explainable by *some* sequential ordering of the operations. Booking slot "9am" concurrently for Alice and Bob: Alice 200 + Bob 409 is valid (as if Alice went first), and so is the reverse; both 200 is a double-booking bug, since no order explains it.
 
-The correctness criterion for concurrent operations:
-
-> Results must be explainable by **some** sequential ordering of the operations.
-
-If Alice got 200 and Bob got 409 → Valid (as if Alice went first)  
-If both got 200 → Invalid (no sequential order explains this)
-
-## Defining the Spec
+## Spec
+The spec is the ordinary sequential spec; Accordant derives the concurrent checks from it:
 
 ```csharp
 [State]
@@ -54,221 +24,81 @@ public partial class BookingState
     public Dictionary<string, string?> Slots { get; set; } = new();  // null = available
 }
 
-var spec = new Spec<BookingState>();
-
 spec.Operation<string, ApiResult<Slot>>("CreateSlot", (slotId, state) =>
 {
     if (state.Slots.ContainsKey(slotId))
-        return Expect.That<ApiResult<Slot>>(r => r.IsConflict).SameState();
-
-    return Expect.That<ApiResult<Slot>>(r => r.IsSuccess && r.Data.IsAvailable)
+        return Expect.That<ApiResult<Slot>>(r => r.IsConflict, $"409: slot {slotId} exists").SameState();
+    return Expect.That<ApiResult<Slot>>(r => r.IsSuccess && r.Data.IsAvailable, $"slot {slotId} created available")
            .ThenState<BookingState>(s => s.Slots[slotId] = null);
 });
 
 spec.Operation<(string SlotId, string Customer), ApiResult<Slot>>("BookSlot", (request, state) =>
 {
     var (slotId, customer) = request;
-
     if (!state.Slots.TryGetValue(slotId, out var bookedBy))
-        return Expect.That<ApiResult<Slot>>(r => r.IsNotFound).SameState();
-
+        return Expect.That<ApiResult<Slot>>(r => r.IsNotFound, $"404: no slot {slotId}").SameState();
     if (bookedBy != null)
         return Expect.That<ApiResult<Slot>>(r => r.IsConflict, $"Already booked by {bookedBy}").SameState();
-
-    return Expect.That<ApiResult<Slot>>(r => r.IsSuccess && r.Data.BookedBy == customer)
+    return Expect.That<ApiResult<Slot>>(r => r.IsSuccess && r.Data.BookedBy == customer, $"booked by {customer}")
            .ThenState<BookingState>(s => s.Slots[slotId] = customer);
 });
 ```
 
-## Running Concurrent Tests
+## Running concurrent tests
+Get the sequential tests passing first: if every concurrent test fails, the implementation likely has no concurrency control at all.
 
 ```csharp
-[Test]
-public async Task ConcurrentTests_FindsRaceConditions()
+spec.ExecuteWith<BookingApiClient>()
+    .BindAsync<string, ApiResult<Slot>>("CreateSlot", async (c, id) => await c.CreateSlot(id))
+    .BindAsync<(string, string), ApiResult<Slot>>("BookSlot", async (c, r) => await c.BookSlot(r.Item1, r.Item2));
+
+var inputs = new InputSet
 {
-    var spec = CreateSpec();
-
-    spec.ExecuteWith<BookingApiClient>()
-        .Bind<string, ApiResult<Slot>>("CreateSlot", (c, id) => c.CreateSlot(id).Result)
-        .Bind<(string, string), ApiResult<Slot>>("BookSlot", (c, r) => c.BookSlot(r.Item1, r.Item2).Result);
-
-    var inputs = new InputSet
-    {
-        spec.GetOperation<string, ApiResult<Slot>>("CreateSlot").With("9am", "Create slot"),
-        spec.GetOperation<(string, string), ApiResult<Slot>>("BookSlot").With(("9am", "Alice"), "Alice books"),
-        spec.GetOperation<(string, string), ApiResult<Slot>>("BookSlot").With(("9am", "Bob"), "Bob books"),
-    };
-
-    var testCases = spec.GenerateConcurrentTests(
-        new BookingState(),
-        inputs,
-        new TestGenerationOptions { MaxDepth = 4 });
-
-    var context = spec.CreateTestingContext();
-    context.Register(new BookingApiClient(CreateHttpClient()));
-
-    var results = await spec.RunTests(
-        context,
-        new BookingState(),
-        testCases,
-        new TestExecutionOptions
-        {
-            BeforeEachAsync = async _ => await ResetDatabase()
-        });
-
-    var failures = results.Where(r => !r.Success).ToList();
-    Assert.IsEmpty(failures, $"Failed: {failures.FirstOrDefault()?.LastFailureMessage}");
-}
-```
-
-## How Concurrent Tests Work
-
-1. **Sequential prefix** sets up a known state
-2. **N operations** execute simultaneously
-3. **All N! orderings** are checked for linearizability
-4. If **any** ordering explains the results → Valid
-5. If **no** ordering works → Race condition found!
-
-### Example Test Case
-
-```
-Sequential: CreateSlot("9am")
-Concurrent: [BookSlot(Alice)] || [BookSlot(Bob)]
-```
-
-### Validation
-
-Accordant tries both orderings:
-
-**Try Alice → Bob:**
-- BookSlot(Alice) from available → expects Success
-- BookSlot(Bob) from booked → expects Conflict
-
-**Try Bob → Alice:**
-- BookSlot(Bob) from available → expects Success  
-- BookSlot(Alice) from booked → expects Conflict
-
-If actual results match either ordering → Valid
-
-## MaxConcurrencyLevel
-
-Control how many operations run concurrently:
-
-```csharp
-var options = new TestGenerationOptions
-{
-    MaxConcurrencyLevel = 3  // Up to 3 concurrent operations
+    spec.GetOperation<string, ApiResult<Slot>>("CreateSlot").With("9am", "Create slot"),
+    spec.GetOperation<(string, string), ApiResult<Slot>>("BookSlot").With(("9am", "Alice"), "Alice books"),
+    spec.GetOperation<(string, string), ApiResult<Slot>>("BookSlot").With(("9am", "Bob"), "Bob books"),
 };
+
+var testCases = spec.GenerateConcurrentTests(new BookingState(), inputs,
+    new TestGenerationOptions { MaxDepth = 4, MaxConcurrencyLevel = 2 });  // MaxConcurrencyLevel default 3
+
+var context = spec.CreateTestingContext();
+context.Register(new BookingApiClient(CreateHttpClient()));
+var results = await spec.RunTests(context, new BookingState(), testCases,
+    new TestExecutionOptions { BeforeEachAsync = async _ => await ResetDatabase() });
+
+var failures = results.Where(r => !r.Success).ToList();
+Assert.IsEmpty(failures, $"Failed: {failures.FirstOrDefault()?.LastFailureMessage}");
 ```
 
-Higher concurrency finds more bugs but increases test count (N! orderings to check).
+`MaxConcurrencyLevel` sets how many operations run at once. Higher finds more bugs but checks N! orderings per case; 2-3 is usually enough.
 
-## Finding the Bug
+## How a concurrent test is checked
+A concurrent test case has a sequential prefix that reaches a known state (`CreateSlot("9am")`), then 2+ operations fired simultaneously (`BookSlot(Alice) || BookSlot(Bob)`), and optionally a sequential suffix that verifies the final state (`GetSlot("9am")`). Accordant tries all N! orderings of the concurrent operations against the spec; if any ordering explains every response the case passes, otherwise it reports a race. Manual checks use `spec.AllowsConcurrent`: [conformance-testing.md](conformance-testing.md).
 
-When a race condition exists, Accordant reports:
+## Reading a failure
 
 ```
 FAILURE in concurrent test case:
   Sequential prefix: CreateSlot("9am")
   Concurrent: BookSlot(Alice) || BookSlot(Bob)
-  
   Observed results:
     BookSlot(Alice) → 200 OK, slot booked by Alice
     BookSlot(Bob) → 200 OK, slot booked by Bob
-  
   ERROR: No linearization found!
-    - If Alice first: Bob should get 409 Conflict
-    - If Bob first: Alice should get 409 Conflict
-    - Both succeeded → RACE CONDITION BUG
 ```
 
-## Fixing Race Conditions
+Report it as a result no sequential ordering of the operations can explain.
 
-Common approaches:
+## Race patterns and fixes
+- Double-booking: both requests check `slot.IsAvailable` at once, both see available, both write.
+- Lost update: both read balance 100; A saves 150, B saves 130 and overwrites A.
+- Counter race: `SetCount(await GetCount() + 1)` is not atomic; use an atomic `UPDATE counters SET value = value + 1`.
+- Fixes: database locking (a `Serializable` transaction), optimistic concurrency (compare a concurrency token or ETag and reject on mismatch), or an application-level lock (`SemaphoreSlim(1, 1)` around the critical section).
 
-### Database-Level Locking
-
-```csharp
-using var transaction = await _db.Database.BeginTransactionAsync(
-    IsolationLevel.Serializable);
-```
-
-### Optimistic Concurrency (ETags)
-
-```csharp
-var slot = await _db.Slots.FindAsync(slotId);
-if (slot.ConcurrencyToken != expectedToken)
-    throw new ConcurrencyException();
-```
-
-### Application-Level Lock
-
-```csharp
-private static readonly SemaphoreSlim _lock = new(1, 1);
-
-await _lock.WaitAsync();
-try { /* booking logic */ }
-finally { _lock.Release(); }
-```
-
-## Common Race Condition Patterns
-
-### Double-Booking
-
-Two users book the same resource simultaneously:
-
-```csharp
-// Both execute this check at the same time, both see "available"
-if (slot.IsAvailable)
-{
-    slot.BookedBy = customer;  // Both write!
-    await _db.SaveChangesAsync();
-}
-```
-
-### Lost Updates
-
-Two concurrent updates, one overwrites the other:
-
-```csharp
-// Thread A reads balance = 100
-// Thread B reads balance = 100
-// Thread A: balance = 100 + 50 = 150, saves
-// Thread B: balance = 100 + 30 = 130, saves (overwrites A!)
-```
-
-### Counter Races
-
-Increment operations that don't use atomic operations:
-
-```csharp
-// Wrong - not atomic
-var count = await GetCount();
-await SetCount(count + 1);
-
-// Right - use atomic increment
-await _db.ExecuteSqlRawAsync("UPDATE counters SET value = value + 1 WHERE id = @id");
-```
-
-## Test Case Structure
-
-Concurrent test cases have:
-
-1. **Sequential prefix**: Operations to reach a specific state
-2. **Concurrent operations**: 2+ operations that fire simultaneously
-3. **Optional sequential suffix**: Verify final state
-
-```csharp
-// Generated test case structure:
-// Prefix: CreateSlot("9am") → Slot available
-// Concurrent: [BookSlot(Alice), BookSlot(Bob)]  
-// Suffix: GetSlot("9am") → Verify winner
-```
-
-## Best Practices
-
-1. **Test write-write conflicts**: Focus on operations that modify the same data
-2. **Include read-after-write**: Add GET operations to verify final state
-3. **Keep concurrency level reasonable**: 2-3 concurrent ops usually sufficient
-4. **Reset state properly**: Concurrent tests are sensitive to leftover state
-5. **Run multiple times**: Race conditions are timing-dependent
+## Best practices
+1. Focus on write-write conflicts: operations that modify the same data.
+2. Add reads (GET) to verify the final state.
+3. Keep concurrency at 2-3 operations.
+4. Reset state properly; concurrent tests are sensitive to leftovers.
+5. Run multiple times; races are timing-dependent. Same test passing and failing points to a race, incomplete reset, or external interference.

@@ -1,37 +1,18 @@
 # Async Operations in Accordant
 
-Part of the testing-with-accordant skill. The core rules in [SKILL.md](../SKILL.md) still apply and win on conflict. Adapted from [microsoft/accordant](https://github.com/microsoft/accordant/tree/main/agent/skills/async-operations) (MIT, see [NOTICE.md](../NOTICE.md)).
+Adapted from [microsoft/accordant](https://github.com/microsoft/accordant/tree/main/agent/skills/async-operations) and the docs page [concepts/step-functions-and-async.md](https://github.com/microsoft/accordant/blob/main/docs/concepts/step-functions-and-async.md) (MIT, see [NOTICE.md](../NOTICE.md)). [SKILL.md](../SKILL.md) wins on conflict.
 
 ## Contents
-- [The Pattern](#the-pattern)
-- [Modeling Background Work](#modeling-background-work)
-- [How State Tracking Works](#how-state-tracking-works)
-- [Setting Up Polling](#setting-up-polling)
-- [Liveness Testing](#liveness-testing)
-- [Manual Polling](#manual-polling)
-- [Single Transition (Simpler Case)](#single-transition-simpler-case)
-- [Multiple Possible Outcomes](#multiple-possible-outcomes)
-- [Complete Example: Job Queue](#complete-example-job-queue)
-- [Common Patterns](#common-patterns)
-- [Best Practices](#best-practices)
+- [Modeling background work](#modeling-background-work)
+- [Observation narrows the state](#observation-narrows-the-state)
+- [Polling with PollingSetup](#polling-with-pollingsetup)
+- [Liveness](#liveness)
+- [Manual polling](#manual-polling)
+- [Best practices](#best-practices)
 
-Some operations don't complete when the API call returns. You call an endpoint, it returns "Pending," and background work finishes later. Accordant models this with **step functions** and handles testing with **polling**.
+Some calls return before the work is done: `PUT /api/jobs/job123` returns `Pending`, background work runs, and a later `GET` sees `Completed`. Model the background work with `.Triggers(...)`; test it with polling. Custom or non-terminating step functions: [step-functions.md](step-functions.md).
 
-## The Pattern
-
-1. API returns immediately (status: Pending)
-2. Background work happens asynchronously
-3. Later API calls observe the completed state
-
-```
-PUT /api/jobs/job123 → { status: "Pending" }
-// ... background processing ...
-GET /api/jobs/job123 → { status: "Completed" }
-```
-
-## Modeling Background Work
-
-Use `.Triggers()` with `AsyncOperation.Create`:
+## Modeling background work
 
 ```csharp
 [State]
@@ -45,254 +26,98 @@ public enum JobStatus { Pending, Completed, Failed }
 spec.Operation<string, ApiResult<Job>>("CreateJob", (jobId, state) =>
 {
     if (state.Jobs.ContainsKey(jobId))
-        return Expect.That<ApiResult<Job>>(r => r.IsConflict).SameState();
+        return Expect.That<ApiResult<Job>>(r => r.IsConflict, $"409: job {jobId} exists").SameState();
 
-    return Expect.That<ApiResult<Job>>(r => r.IsSuccess && r.Data.Status == JobStatus.Pending)
+    return Expect.That<ApiResult<Job>>(r => r.IsSuccess && r.Data.Status == JobStatus.Pending, "2xx, Pending")
            .ThenState<JobQueueState>(next => next.Jobs[jobId] = JobStatus.Pending)
            .Triggers(AsyncOperation.Create<JobQueueState>(
                isTerminal: s => s.Jobs[jobId] != JobStatus.Pending,
                transitions: new Action<JobQueueState>[] {
                    next => next.Jobs[jobId] = JobStatus.Completed,
                    next => next.Jobs[jobId] = JobStatus.Failed
-               }
-           ));
+               }));
 });
 ```
 
-### Key Parameters
+- `isTerminal`: true when the background work is done. Keep it a quick, simple check on state.
+- `transitions`: one entry per possible outcome (Completed, Failed, Cancelled...): non-determinism resolved by observation. Cover failure outcomes, not just success.
+- One possible outcome: `transition: next => next.Jobs[jobId] = JobStatus.Completed` (singular).
 
-- **`isTerminal`**: Predicate returning true when background work is done
-- **`transitions`**: Array of possible outcomes (non-determinism — job could complete or fail)
+`AsyncOperation.Create` is purely declarative: it describes what *can* happen and runs nothing.
 
-## How State Tracking Works
-
-After `CreateJob` returns, the system could be in **either** state:
-- `Jobs["job123"] = Pending` (still processing)
-- `Jobs["job123"] = Completed` (already done)
-- `Jobs["job123"] = Failed` (already failed)
-
-Accordant tracks **all possibilities** until you observe a response that narrows it down.
-
-### Observation Narrows Down State
+## Observation narrows the state
+After `CreateJob`, Accordant tracks every possibility (Pending, Completed, Failed). A read that checks the status eliminates the states that don't match:
 
 ```csharp
 spec.Operation<string, ApiResult<Job>>("GetJob", (jobId, state) =>
 {
     if (!state.Jobs.TryGetValue(jobId, out var status))
-        return Expect.That<ApiResult<Job>>(r => r.IsNotFound).SameState();
-
-    return Expect.That<ApiResult<Job>>(r => r.IsSuccess && r.Data.Status == status)
-           .SameState();
+        return Expect.That<ApiResult<Job>>(r => r.IsNotFound, $"404: no job {jobId}").SameState();
+    return Expect.That<ApiResult<Job>>(r => r.IsSuccess && r.Data.Status == status, $"2xx, status {status}").SameState();
 });
 ```
 
-When GetJob returns `{ status: "Completed" }`:
-- States where status = Pending → Eliminated (doesn't match)
-- States where status = Completed → Kept (matches!)
-- States where status = Failed → Eliminated (doesn't match)
+GetJob returning `Completed` keeps only the Completed state. Many tracked states after an async operation are expected; observations narrow them.
 
-## Setting Up Polling
-
-For test execution, configure polling to wait for background work:
-
-### Using PollingSetup
+## Polling with PollingSetup
+For `spec.RunTests()`, configure polling on the operation that triggers the work. Set `MaxRetryCount` and `WaitTimeInMs` explicitly, sized to how long the job really takes (default 50 retries); too fast hammers the API, too slow slows the tests. The poll operation needs a request derivation ([request-derivations.md](request-derivations.md#polling)).
 
 ```csharp
 public class CreateJobOperation : Operation<string, ApiResult<Job>, JobQueueState>
 {
     public override PollingSetup Polling => new PollingSetup
     {
-        Operation = "GetJob",      // Which operation to poll
-        WaitTimeInMs = 100,        // Delay between polls
-        MaxRetryCount = 100        // Maximum attempts (liveness check)
+        Operation = "GetJob",   // operation to poll
+        WaitTimeInMs = 100,     // delay between polls
+        MaxRetryCount = 100     // maximum attempts (liveness check)
     };
-    
-    public override ExpectedOutcomes Apply(string jobId, JobQueueState state)
-    {
-        // ... Apply logic with .Triggers() ...
-    }
+
+    public override ExpectedOutcomes Apply(string jobId, JobQueueState state) { /* ... .Triggers(...) */ }
 }
 ```
 
-### How Polling Works
+The executor runs CreateJob, waits `WaitTimeInMs`, runs GetJob and validates the response, and repeats until `isTerminal` holds for **all** candidate states, then moves on. Past `MaxRetryCount` it fails with a liveness violation.
 
-1. Execute `CreateJob` → Returns Pending
-2. Wait `WaitTimeInMs`
-3. Execute `GetJob` → Check if terminal
-4. If not terminal, repeat from step 2
-5. If terminal, continue to next operation
-6. If `MaxRetryCount` exceeded → Liveness failure
-
-## Liveness Testing
-
-`MaxRetryCount` acts as a liveness check. If background work never completes:
+## Liveness
+Conformance checks safety: no response is wrong. Liveness asks whether the system makes progress. A job stuck in Pending violates no single response but is still a bug; `MaxRetryCount` catches it:
 
 ```
 Liveness violation: job still Pending after 100 retries
 ```
 
-This catches "stuck" systems — a job that stays Pending forever is wrong, even if no individual response violates the spec.
+Polling that never terminates means: `isTerminal` never becomes true (wrong predicate), the background work never completes (liveness bug), or the wrong state is being checked.
 
-## Manual Polling
-
-If writing tests manually instead of using `spec.RunTests()`:
+## Manual polling
+Without `spec.RunTests()`, write the loop yourself: bounded, every `spec.Allows` result checked, the `StateProfile` carried forward, and stop only when every candidate state is terminal:
 
 ```csharp
 var stateProfile = new StateProfile(new JobQueueState());
 
-// Execute CreateJob
 var createResponse = await client.CreateJob("job123");
-(bool isValid, string message, stateProfile) = 
+(bool isValid, string message, stateProfile) =
     spec.Allows(spec.GetOperation("CreateJob"), "job123", createResponse, stateProfile);
 Assert.IsTrue(isValid, message);
 
-// Poll until complete
-for (int i = 0; i < 100; i++)
+const int maxRetries = 100;
+for (int i = 0; ; i++)
 {
+    if (i == maxRetries) throw new TimeoutException("job123 still not terminal after 100 polls");
     await Task.Delay(100);
     var getResponse = await client.GetJob("job123");
-    (isValid, message, stateProfile) = 
+    (isValid, message, stateProfile) =
         spec.Allows(spec.GetOperation("GetJob"), "job123", getResponse, stateProfile);
     Assert.IsTrue(isValid, message);
-    
-    // Check if all possible states are terminal
+
     bool allTerminal = stateProfile.StatesAndStepFunctions
         .All(ssf => ((JobQueueState)ssf.State).Jobs["job123"] != JobStatus.Pending);
-    
     if (allTerminal) break;
 }
 ```
 
-## Single Transition (Simpler Case)
+A deadline works as well as a retry cap (`while (DateTime.UtcNow - start < timeout) { ... }` then `throw new TimeoutException(...)`). To wait for one specific outcome, break on it and throw on the others (`if (status == Failed) throw ...`).
 
-When only one outcome is possible:
-
-```csharp
-.Triggers(AsyncOperation.Create<JobQueueState>(
-    isTerminal: s => s.Jobs[jobId] == JobStatus.Completed,
-    transition: next => next.Jobs[jobId] = JobStatus.Completed  // Single transition
-))
-```
-
-## Multiple Possible Outcomes
-
-When background work can end in different states:
-
-```csharp
-.Triggers(AsyncOperation.Create<JobQueueState>(
-    isTerminal: s => s.Jobs[jobId] != JobStatus.Pending,
-    transitions: new Action<JobQueueState>[] {
-        next => next.Jobs[jobId] = JobStatus.Completed,   // Success
-        next => next.Jobs[jobId] = JobStatus.Failed,      // Failure
-        next => next.Jobs[jobId] = JobStatus.Cancelled    // Cancelled
-    }
-))
-```
-
-All three outcomes are valid until observation tells us which actually occurred.
-
-## Complete Example: Job Queue
-
-```csharp
-[State]
-public partial class JobQueueState
-{
-    public Dictionary<string, JobInfo> Jobs { get; set; } = new();
-}
-
-[State]
-public partial class JobInfo
-{
-    public JobStatus Status { get; set; }
-    public string? Result { get; set; }
-}
-
-public enum JobStatus { Pending, Running, Completed, Failed }
-
-var spec = new Spec<JobQueueState>();
-
-// Create Job - triggers background processing
-spec.Operation<CreateJobRequest, ApiResult<Job>>("CreateJob", (request, state) =>
-{
-    if (state.Jobs.ContainsKey(request.JobId))
-        return Expect.That<ApiResult<Job>>(r => r.IsConflict).SameState();
-
-    return Expect.That<ApiResult<Job>>(r => r.IsSuccess && r.Data.Status == JobStatus.Pending)
-           .ThenState<JobQueueState>(next => next.Jobs[request.JobId] = new JobInfo 
-           { 
-               Status = JobStatus.Pending 
-           })
-           .Triggers(AsyncOperation.Create<JobQueueState>(
-               isTerminal: s => s.Jobs[request.JobId].Status != JobStatus.Pending,
-               transitions: new Action<JobQueueState>[] {
-                   next => next.Jobs[request.JobId] = new JobInfo 
-                   { 
-                       Status = JobStatus.Completed, 
-                       Result = "Success" 
-                   },
-                   next => next.Jobs[request.JobId] = new JobInfo 
-                   { 
-                       Status = JobStatus.Failed, 
-                       Result = "Error occurred" 
-                   }
-               }
-           ));
-});
-
-// Get Job - observes current state
-spec.Operation<string, ApiResult<Job>>("GetJob", (jobId, state) =>
-{
-    if (!state.Jobs.TryGetValue(jobId, out var job))
-        return Expect.That<ApiResult<Job>>(r => r.IsNotFound).SameState();
-
-    return Expect.That<ApiResult<Job>>(
-               r => r.IsSuccess && 
-                    r.Data.Status == job.Status && 
-                    r.Data.Result == job.Result)
-           .SameState();
-});
-```
-
-## Common Patterns
-
-### Polling Until Specific State
-
-```csharp
-// Wait for Completed specifically
-for (int i = 0; i < maxRetries; i++)
-{
-    var response = await client.GetJob(jobId);
-    if (response.Data.Status == JobStatus.Completed)
-        break;
-    if (response.Data.Status == JobStatus.Failed)
-        throw new Exception($"Job failed: {response.Data.Error}");
-    await Task.Delay(pollInterval);
-}
-```
-
-### Timeout with Validation
-
-```csharp
-var timeout = TimeSpan.FromSeconds(30);
-var start = DateTime.UtcNow;
-
-while (DateTime.UtcNow - start < timeout)
-{
-    var response = await client.GetJob(jobId);
-    spec.Allows(getJobOp, jobId, response, stateProfile);
-    
-    if (IsTerminal(response))
-        return response;
-    
-    await Task.Delay(100);
-}
-throw new TimeoutException("Job did not complete");
-```
-
-## Best Practices
-
-1. **Keep isTerminal simple**: Should be a quick check on state
-2. **Cover all outcomes**: Include both success and failure transitions
-3. **Set reasonable poll intervals**: Not too fast (hammers API), not too slow (slow tests)
-4. **Always set MaxRetryCount**: Prevents infinite loops on stuck jobs
-5. **Test liveness**: Ensure background work actually completes
+## Best practices
+1. Keep `isTerminal` a simple state check.
+2. Include success and failure transitions.
+3. Always set `MaxRetryCount`, and size poll intervals to the real job.
+4. Test liveness: the background work must actually complete.

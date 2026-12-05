@@ -1,6 +1,6 @@
 # Compatibility
 
-Part of the shipping-changes skill. The core rules and Terms in [SKILL.md](../SKILL.md) still apply.
+Part of shipping-changes: the rules and Terms in [SKILL.md](../SKILL.md) apply.
 
 - Check both layers. A schema diff can't see that a valid order now gets a 409. A behavior check can't see a renamed field the old suite never read.
 - Shape: diff the schema or public API against the last released tag with a tool that classifies each change as breaking or not. Run it in the fast tier on the schemas the PR touched, and on all of them on main and release. If the schema is generated, regenerate it in CI and fail on a diff.

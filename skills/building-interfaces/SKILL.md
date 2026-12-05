@@ -5,7 +5,7 @@ description: Applies framework-agnostic rules for user interfaces - UI states, a
 
 # Building interfaces
 
-These rules are framework-agnostic. Translate them to the project's stack, and let repo conventions and its design system decide mechanics. The writing-code rules still apply to the code underneath. If another workflow skill is active, it owns the steps. Apply these rules inside each step. On conflict between a workflow skill's UI advice and these rules, these rules win. Say so when you override one.
+Framework-agnostic rules: translate them to the project's stack, and let repo conventions and its design system decide mechanics. The writing-code rules still apply to the code underneath. An active workflow skill owns the steps; apply these rules inside each. On conflict over UI advice these rules win; say so when you override one.
 
 **One rule: design every state, let every user operate it, and make it fast on a slow phone.**
 

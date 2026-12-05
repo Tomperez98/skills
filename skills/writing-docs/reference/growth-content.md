@@ -1,6 +1,6 @@
 # Docs as a growth channel (blog, launch post, search)
 
-Part of the writing-docs skill. The core rules in [SKILL.md](../SKILL.md) still apply.
+Part of writing-docs: the rules in [SKILL.md](../SKILL.md) apply.
 
 - One page, one search intent: the title is the query a developer types, and the first scroll delivers it.
 - Every page stands alone from its link (context, example, and result on the page), so it reads like something a colleague would share.

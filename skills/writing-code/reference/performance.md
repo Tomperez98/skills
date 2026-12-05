@@ -1,10 +1,10 @@
 # Performance
 
-Part of the writing-code skill. The core rules in [SKILL.md](../SKILL.md) still apply.
+Extends [SKILL.md](../SKILL.md), whose rules still apply.
 
-- Optimize against a measurement. Record a baseline with a repeatable command, change one thing, and re-measure the same way. Keep a change only if it beats run-to-run variance and every test stays green; revert the rest. Put the before and after numbers in the commit.
+- Optimize against a measurement. Record a baseline with a repeatable command, change one thing, re-measure the same way. Keep a change only if it beats run-to-run variance and every test stays green; revert the rest. Put the before and after numbers in the commit.
 - Log every attempt, including reverted ones (idea, before → after, verdict), so a dead idea isn't tried again.
-- At design time, before there's anything to profile, write a back-of-the-envelope sketch over network, storage, memory, and compute, each for bandwidth and latency. Name the bottleneck.
+- At design time, before there's anything to profile, sketch back-of-the-envelope numbers over network, storage, memory, and compute, each for bandwidth and latency. Name the bottleneck.
 - Split the control plane from the data plane. Validate and assert once per batch, then run a branch-free loop over the data.
 - Fetch related rows in the same query or one batched query, never one query per row (N+1). On a hot path, assert the query count in a test.
 - Justify each index with the query plan before and after. Put equality columns first, then range or sort columns. An index that doesn't change the plan gets reverted.

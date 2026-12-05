@@ -1,7 +1,5 @@
 # Properties
 
-What to assert, and how each kind of property behaves in the checker.
-
 ## Contents
 - [The three expectations](#the-three-expectations)
 - [Writing invariants](#writing-invariants)
@@ -12,48 +10,45 @@ What to assert, and how each kind of property behaves in the checker.
 - [Convergence for CRDTs and gossip](#convergence-for-crdts-and-gossip)
 
 ## The three expectations
-Every property is a named `fn(&Model, &State) -> bool`, evaluated on every visited state, including the initial ones.
-
-| Expectation | Passes when | A discovery is |
-| --- | --- | --- |
-| `Always` | it holds in every visited state | a counterexample: a path to a state where it is false |
-| `Sometimes` | it holds in at least one visited state | an example: a path to a state where it is true |
-| `Eventually` | every path to a terminal state passes through a state where it holds | a counterexample path ending at a terminal state |
+Every property is a named `fn(&Model, &State) -> bool`, evaluated on every visited state, including initial ones.
+- `Always` passes when it holds in every visited state. Discovery: a counterexample path to a state where it is false.
+- `Sometimes` passes when it holds in at least one visited state. Discovery: an example path to a state where it is true.
+- `Eventually` passes when every path to a terminal state passes through a state where it holds. Discovery: a counterexample path ending at a terminal state.
 
 On a plain `Model`, declare them in `fn properties(&self) -> Vec<Property<Self>>` with `Property::always`, `Property::sometimes`, and `Property::eventually`. On an `ActorModel`, chain `.property(Expectation::Always, "name", |model, state| ..)`. Names must be unique, and `assert_properties()` checks all of them at once.
 
-Conditions are function pointers: a closure that captures a variable won't compile. Put parameters in the model's config and read them through the first argument (`model.cfg` on an `ActorModel`, `self` fields on a plain `Model`).
+Conditions are function pointers: a capturing closure won't compile. Read parameters through the first argument (`model.cfg` on an `ActorModel`, the model's fields on a plain `Model`).
 
 ## Writing invariants
 - Assert the guarantee the protocol promises, not a restatement of the code. "At most one leader per term" catches bugs, while "a node in state Leader got votes" mostly mirrors the implementation.
 - Write several narrow invariants over one broad one. Each failure then names the rule that broke.
-- Read whole-system facts from `state.actor_states` (a `Vec<Arc<A::State>>` indexed by actor), `state.network` (`iter_deliverable()`, `len()`), `state.crashed`, and `state.history`. A real node can't see this global view, but a property may.
-- A message in flight is part of the state. "Two different `Decided` values are never on the network at once" is a valid and often earlier signal than waiting for the values to land in two actors.
-- Keep shape invariants (a quorum set never exceeds the cluster size, a term never decreases) separate from correctness invariants. They catch model bugs before the correctness checks run on garbage.
+- Read whole-system facts from `state.actor_states` (a `Vec<Arc<A::State>>` indexed by actor), `state.network` (`iter_deliverable()`, `len()`), `state.crashed`, and `state.history`. A property may use this global view a real node can't see.
+- A message in flight is part of the state. "Two different `Decided` values are never on the network at once" is valid, and often fails earlier than waiting for the values to land in two actors.
+- Keep shape invariants (a quorum set never exceeds the cluster size, a term never decreases) separate from correctness invariants; they catch model bugs before correctness checks run on garbage.
 
 ## Reachability with sometimes
 - Add a `sometimes` property for each outcome the protocol exists to produce: a write acknowledged, a read returning a written value, a leader elected, a transaction committed and another aborted.
-- A missing `sometimes` discovery fails `assert_properties`. That failure means the model, its guards, or its bounds prevent the interesting behavior, so every `always` that passed may have passed vacuously.
-- `sometimes` examples double as documentation: `checker.assert_discovery("value chosen", vec![..])` pins a readable trace that shows how the protocol reaches the outcome.
+- A missing `sometimes` discovery fails `assert_properties`: the model, its guards, or its bounds prevent the interesting behavior, so every `always` that passed may have passed vacuously.
+- `sometimes` examples double as documentation: `checker.assert_discovery("value chosen", vec![..])` pins a readable trace of how the protocol reaches the outcome.
 
 ## Liveness and eventually
 - BFS and DFS check `Eventually` only at terminal states (no enabled steps, or every successor outside `within_boundary`). A path that closes a cycle, or rejoins a state reached by another path, isn't treated as terminal, so a violation there is silently missed.
-- Simulation ends a walk when it revisits a state or leaves the boundary, and checks `Eventually` there. It therefore reports a cycle that never satisfies the property, which BFS and DFS miss. Its results can differ from theirs on the same model.
-- With BFS or DFS, use it only on a model where every path ends: bounded operations per client, no periodic timers, or a `within_boundary` that cuts growth. Even then, a pass is weaker evidence than an `always` pass. Cross-check with a simulation run.
+- Simulation ends a walk when it revisits a state or leaves the boundary, and checks `Eventually` there, so it reports a cycle that never satisfies the property. Its results can differ from BFS and DFS on the same model.
+- With BFS or DFS, use `Eventually` only on a model where every path ends: bounded operations per client, no periodic timers, or a `within_boundary` that cuts growth. Even then a pass is weaker evidence than an `always` pass; cross-check with simulation.
 - For "the system makes progress", prefer a safety property over the quiescent state: when every client has finished its operations and nothing is pending, the expected outcome holds. Express "finished" through actor state, such as every client's `awaiting` being `None`.
-- Liveness under faults needs faults to stop. A model that can always crash a node or drop a message has no progress guarantee. Check progress in a configuration without crashes or loss, and say so in the report.
+- Liveness under faults needs faults to stop: a model that can always crash a node or drop a message has no progress guarantee. Check progress in a configuration without crashes or loss, and say so in the report.
 
 ## Consistency models through history
-Stateright can check that the operations clients observe match a sequential reference object:
+To check that the operations clients observe match a sequential reference object:
 1. Give the `ActorModel` a history type in `ActorModel::new(cfg, history)`: `LinearizabilityTester::new(spec)` or `SequentialConsistencyTester::new(spec)`, where `spec` implements `SequentialSpec`.
-2. Record an invocation when a client sends a request, with `.record_msg_out(fn)`, and a return when the client receives the reply, with `.record_msg_in(fn)`. Each function returns `Some(new_history)` to record or `None` to leave it unchanged. On unordered networks, a delivery that changes nothing and emits nothing is skipped, so it records nothing either.
+2. Record an invocation when a client sends a request (`.record_msg_out(fn)`) and a return when it receives the reply (`.record_msg_in(fn)`). Each returns `Some(new_history)` to record or `None` to leave it unchanged. On unordered networks, a delivery that changes nothing and emits nothing is skipped, so it records nothing either.
 3. Assert `.property(Expectation::Always, "linearizable", |_, s| s.history.serialized_history().is_some())`.
 
 For register APIs, `RegisterMsg::record_invocations` and `RegisterMsg::record_returns` do steps 2 and 3 with `semantics::register::Register`. Choose the tester:
 - `LinearizabilityTester`: operations take effect atomically between invocation and return, and real-time order is respected. Use this when unsure.
 - `SequentialConsistencyTester`: each client's own order is respected, with no real-time constraint across clients.
 
-A thread id (normally the client's `Id`) may have one operation in flight. A second invocation, or a return with nothing in flight, makes the history invalid. `serialized_history()` then returns `None`, which looks like a consistency violation. When a counterexample's last steps show a client sending two requests without a reply in between, fix the client, not the protocol.
+A thread id (normally the client's `Id`) may have one operation in flight. A second invocation, or a return with nothing in flight, makes the history invalid, and `serialized_history()` returns `None`, which looks like a consistency violation. When a counterexample's last steps show a client sending two requests without a reply between, fix the client, not the protocol.
 
 ## A custom sequential spec
 For an API that isn't a register, write the reference object as a plain sequential implementation:
@@ -107,7 +102,7 @@ fn record_in(_: &Cfg, history: &History, env: Envelope<&Msg>) -> Option<History>
 }
 ```
 
-Wire it with `ActorModel::new(cfg, History::new(Kv::default())).record_msg_out(record_out).record_msg_in(record_in)`. Keep the spec's domain tiny (two keys, two values). Each distinct value multiplies the histories the tester has to search. `semantics::vec` provides a stack (`VecOp::Push`, `Pop`, `Len`) to reuse the same way.
+Wire it with `ActorModel::new(cfg, History::new(Kv::default())).record_msg_out(record_out).record_msg_in(record_in)`. Keep the spec's domain tiny (two keys, two values): each distinct value multiplies the histories the tester searches. `semantics::vec` provides a reusable stack (`VecOp::Push`, `Pop`, `Len`).
 
 ## Convergence for CRDTs and gossip
 Eventual consistency doesn't fit linearizability. Check convergence at quiescence with an `always` property, as the LWW register example does on a non-duplicating network: when nothing is left to deliver, all replicas hold equal values.
@@ -119,4 +114,4 @@ Eventual consistency doesn't fit linearizability. Check convergence at quiescenc
 })
 ```
 
-Network emptiness is only a sound quiescence test on `Network::new_unordered_nonduplicating` when every handler changes state on every message it receives. A duplicating network keeps every delivered message, so `network.len()` never returns to zero. An ignored message on a non-duplicating network is never consumed either. In both cases the property holds vacuously. Pair it with a `sometimes` property on `state.network.len() == 0` to prove quiescence is reachable. Otherwise, define quiescence through actor state (every replica has applied every update it was sent).
+Network emptiness is a sound quiescence test only on `Network::new_unordered_nonduplicating` when every handler changes state on every message it receives. A duplicating network keeps every delivered message, and an ignored message on a non-duplicating network is never consumed, so `network.len()` never reaches zero and the property holds vacuously. Pair it with a `sometimes` on `state.network.len() == 0` to prove quiescence is reachable. Otherwise, define quiescence through actor state (every replica has applied every update it was sent).

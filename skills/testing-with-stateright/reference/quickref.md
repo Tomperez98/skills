@@ -1,6 +1,6 @@
 # Quick reference
 
-Signatures for the APIs the skill uses, checked against stateright 0.31.0. For the version a project resolves, read its docs at `https://docs.rs/stateright/<version>`.
+Checked against stateright 0.31.0. For the version a project resolves, read `https://docs.rs/stateright/<version>`.
 
 ## Contents
 - [Imports](#imports)
@@ -89,20 +89,9 @@ Path::from_actions(&model, init_state, &actions)     // Option<Path>; None if a 
 
 ## Actors
 
-```rust
-impl Actor for MyActor {
-    type Msg;     // Clone + Debug + Eq + Hash (+ Ord for ActorModel)
-    type State;   // Clone + Debug + PartialEq + Hash
-    type Timer;   // Clone + Debug + Eq + Hash + Ord
-    type Random;  // Clone + Debug + Eq + Hash + Ord
-    type Storage; // Clone + Debug + PartialEq + Hash
-    fn on_start(&self, id: Id, storage: &Option<Self::Storage>, o: &mut Out<Self>) -> Self::State;
-    fn on_msg(&self, id: Id, state: &mut Cow<Self::State>, src: Id, msg: Self::Msg, o: &mut Out<Self>) {}
-    fn on_timeout(&self, id: Id, state: &mut Cow<Self::State>, timer: &Self::Timer, o: &mut Out<Self>) {}
-    fn on_random(&self, id: Id, state: &mut Cow<Self::State>, random: &Self::Random, o: &mut Out<Self>) {}
-    fn name(&self) -> String { String::new() }   // shown in Explorer
-}
+The `Actor` trait with its associated-type bounds is in [actors.md](actors.md#the-trait).
 
+```rust
 o.send(dst, msg); o.broadcast(&peers, &msg);
 o.set_timer(timer, model_timeout()); o.cancel_timer(timer);
 o.choose_random("key", vec![a, b]); o.remove_random("key");
@@ -184,4 +173,4 @@ stateright::actor::ordered_reliable_link::ActorWrapper::with_default_timeout(act
 ```
 
 ## Old patterns
-Actors written for releases before 0.31: before 0.31, `Actor` had no `Random` or `Storage` types, `on_start` took no `storage` argument, and there was no `on_random`. Code from older blog posts and answers fails to compile against 0.31 for that reason. Add `type Random = (); type Storage = ();` and the `_storage: &Option<Self::Storage>` parameter. Recovery, storage, and `choose_random` arrived in 0.31. Crashes (`max_crashes`) arrived in 0.30.0, and the simulation checker, `timeout`, and `finish_when` in 0.30.1 and 0.30.2.
+Before 0.31, `Actor` had no `Random` or `Storage` types, `on_start` took no `storage` argument, and there was no `on_random`, so code from older posts and answers fails to compile against 0.31. Add `type Random = (); type Storage = ();` and the `_storage: &Option<Self::Storage>` parameter. Recovery, storage, and `choose_random` arrived in 0.31; crashes (`max_crashes`) in 0.30.0; the simulation checker, `timeout`, and `finish_when` in 0.30.1 and 0.30.2.

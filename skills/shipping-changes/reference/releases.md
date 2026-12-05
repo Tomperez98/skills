@@ -1,6 +1,6 @@
 # Releases
 
-Part of the shipping-changes skill. The core rules and Terms in [SKILL.md](../SKILL.md) still apply.
+Part of shipping-changes: the rules and Terms in [SKILL.md](../SKILL.md) apply.
 
 - Keep the release checklist in the repo: numbered steps, exact commands, the reasoning after the steps, and a recovery procedure for each failure mode (partial publish, validation bug, bad release). Script every step you can.
 - Never rush a change into a release. If unsure a release is ready, skip it. A regular cadence (e.g. weekly) makes skipping cheap. Ask the user when cadence or versioning scheme is their call.

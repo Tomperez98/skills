@@ -1,6 +1,6 @@
 # API reference and guides
 
-Part of the writing-docs skill. The core rules in [SKILL.md](../SKILL.md) still apply.
+Part of writing-docs: the rules in [SKILL.md](../SKILL.md) apply.
 
 - One page per operation, with a stable URL, titled with the task people search ("List org members", "Migrate from v1"), not the internal function name.
 - Order each page: the signature as called, each parameter with type and meaning, the return, then one complete example. Each line says what the signature can't (what happens to an absent item), not "remove_item removes an item".

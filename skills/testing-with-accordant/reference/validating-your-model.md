@@ -1,282 +1,109 @@
 # Validating Your Model
 
-Part of the testing-with-accordant skill. The core rules in [SKILL.md](../SKILL.md) still apply and win on conflict. Adapted from the Accordant docs page [how-to/validating-your-model.md](https://github.com/microsoft/accordant/blob/main/docs/how-to/validating-your-model.md) (MIT, see [NOTICE.md](../NOTICE.md)).
+Adapted from the Accordant docs page [how-to/validating-your-model.md](https://github.com/microsoft/accordant/blob/main/docs/how-to/validating-your-model.md) (MIT, see [NOTICE.md](../NOTICE.md)). [SKILL.md](../SKILL.md) wins on conflict.
 
 ## Contents
-- [The Meta-Problem: Who Tests the Tests?](#the-meta-problem-who-tests-the-tests)
-- [Problem 1: Runtime Errors in the Model](#problem-1-runtime-errors-in-the-model)
-- [Problem 2: Silent Regressions](#problem-2-silent-regressions)
-- [Solution: Trace Databases](#solution-trace-databases)
-- [Practical Tips](#practical-tips)
-- [Summary](#summary)
+- [Runtime errors in the model](#runtime-errors-in-the-model)
+- [Silent regressions](#silent-regressions)
+- [Trace databases](#trace-databases)
+- [Practical tips](#practical-tips)
 
-> **TL;DR**: The model validates your implementation — but what validates the model? Models can have runtime bugs (null refs, missing keys) or silent regressions (traces that used to pass now fail). Catch these with trace databases: record known-good request/response pairs and replay them after every model change.
+Models grow into non-trivial code and fail in two ways: runtime errors in `Apply`, and silent regressions (a trace that used to pass is now rejected). Detect crashes by generating tests without a live system; detect regressions, and crashes on recorded paths, by replaying a trace database. The model validates the implementation; the trace database validates the model.
 
----
-
-## The Meta-Problem: Who Tests the Tests?
-
-You write a model to check your implementation. The model is typically simple — a dictionary and some conditionals — which makes it easy to review and trust. But over time, models grow. More operations, more edge cases, more conditional logic. Eventually, you have a non-trivial piece of code.
-
-Two things can go wrong:
-
-1. **Runtime errors** — A bug in the model causes an exception during `Apply`. Null reference, key not found, index out of bounds.
-
-2. **Silent regressions** — The model doesn't crash, but a trace that *used to* be valid is now rejected. Maybe you changed the model intentionally. Maybe you broke something.
-
-Both are problems. Let's look at how to detect and prevent them.
-
----
-
-## Problem 1: Runtime Errors in the Model
-
-### How They Manifest
-
-A bug in your model's `Apply` method throws an exception. This can happen in two places:
-
-**During test generation** — Before any tests run, while exploring the state graph, Accordant wraps the error with helpful context:
+## Runtime errors in the model
+During test generation, a crash in `Apply` stops generation and is wrapped with the path and state:
 
 ```
-Microsoft.Accordant.TestCaseGenerationException: 
+Microsoft.Accordant.TestCaseGenerationException:
   Encountered an exception when exploring the state graph for test case generation.
-  The path from the root node to the node at which the exception happened is: 
+  The path from the root node to the node at which the exception happened is:
     Get alice balance
-  The state of the node at which the exception happened is: 
+  The state of the node at which the exception happened is:
     BankState {Accounts={}}
-  
-  ----> System.Collections.Generic.KeyNotFoundException: 
-    The given key 'alice' was not present in the dictionary.
+  ----> System.Collections.Generic.KeyNotFoundException: The given key 'alice' was not present in the dictionary.
 ```
 
-This tells you:
-- **Which operation** triggered the crash (`Get alice balance`)
-- **What state** the model was in (`{Accounts={}}` — empty)
-- **The underlying exception** (`KeyNotFoundException`)
+A bug only on paths generation avoided surfaces during execution, when validating a real response: `Step 4: GetTodo("alice", "task-1") → ERROR`, then `KeyNotFoundException ... at TodoSpec.GetTodoOperation.Apply(...)`.
 
-The model crashed while computing what states are reachable. No tests were generated at all.
-
-**During test execution** — If the bug only appears in certain state paths that test generation happens to avoid, it might surface when validating a real response:
-
-```
-Test case 23 of 150 FAILED
-  Step 4: GetTodo("alice", "task-1") → ERROR
-
-System.KeyNotFoundException: The given key 'task-1' was not present in the dictionary.
-   at TodoSpec.GetTodoOperation.Apply(...)
-   at Microsoft.Accordant.ResponseValidator.Validate(...)
-```
-
-The implementation returned a response, but when Accordant tried to check it against the model, the model itself crashed.
-
-### Common Causes
-
-- **Forgetting to check existence** before accessing a dictionary key
-- **Null properties** when the model expected them to be populated
-- **Off-by-one errors** in list indexing
-- **Missing state initialization** in `ThenState` lambdas
-
-### Example: A Subtle Bug
+Causes: reading a dictionary key without checking it exists, null properties the model expected populated, off-by-one list indexing, missing initialization in `ThenState`. The fix is a guard clause per missing case:
 
 ```csharp
-spec.Operation<(string UserId, string TodoId), ApiResult<Todo>>("GetTodo", (request, state) =>
-{
-    var user = state.Users[request.UserId];  // BUG: What if user doesn't exist?
-    var todo = user.Todos[request.TodoId];   // BUG: What if todo doesn't exist?
-
-    return Expect.That<ApiResult<Todo>>(r => r.IsSuccess && r.Data.Title == todo.Title)
-           .SameState();
-});
+if (!state.Users.TryGetValue(request.UserId, out var user))
+    return Expect.That<ApiResult<Todo>>(r => r.IsNotFound, $"404: no user {request.UserId}").SameState();
+if (!user.Todos.TryGetValue(request.TodoId, out var todo))
+    return Expect.That<ApiResult<Todo>>(r => r.IsNotFound, $"404: no todo {request.TodoId}").SameState();
 ```
 
-This model crashes with `KeyNotFoundException` if you call GetTodo for a non-existent user or todo. The fix:
-
-```csharp
-spec.Operation<(string UserId, string TodoId), ApiResult<Todo>>("GetTodo", (request, state) =>
-{
-    if (!state.Users.TryGetValue(request.UserId, out var user))
-    {
-        return Expect.That<ApiResult<Todo>>(r => r.IsNotFound)
-               .SameState();
-    }
-
-    if (!user.Todos.TryGetValue(request.TodoId, out var todo))
-    {
-        return Expect.That<ApiResult<Todo>>(r => r.IsNotFound)
-               .SameState();
-    }
-
-    return Expect.That<ApiResult<Todo>>(r => r.IsSuccess && r.Data.Title == todo.Title)
-           .SameState();
-});
-```
-
-### Detection Strategy: Run Test Generation
-
-The simplest check: **generate test cases without running them**. If the model has a runtime bug reachable from your inputs, test generation will hit it:
+Detect them with a test that only generates, needing no running system:
 
 ```csharp
 [Test]
 public void ModelDoesNotCrashDuringExploration()
 {
     var spec = CreateSpec();
-    var inputs = CreateInputs(spec);
-
-    // This explores the state graph — if the model crashes, this fails
-    var testCases = spec.GenerateTests(
-        new AppState(),
-        inputs,
-        new TestGenerationOptions { MaxDepth = 5 });
-
+    var testCases = spec.GenerateTests(new AppState(), CreateInputs(spec), new TestGenerationOptions { MaxDepth = 5 });
     Assert.That(testCases.Count, Is.GreaterThan(0));
 }
 ```
 
-This test doesn't need a running system. It just exercises the model's `Apply` methods across all reachable states.
+## Silent regressions
+After a model change, a test fails (`GetTodo → MISMATCH ... response has unexpected field 'CreatedAt'`). Either the implementation is wrong (a real bug) or the model regressed and now rejects previously valid behavior. Without more information you can't tell which.
 
----
+## Trace databases
+A trace database holds request/response traces from known-good runs. After every model change, replay them; a previously accepted trace that is now rejected is a regression.
 
-## Problem 2: Silent Regressions
-
-### What They Look Like
-
-You change the model — maybe to add a new feature, fix a bug, or refactor. Tests that used to pass now fail. But which changed: the implementation or the model?
-
-```
-Test case 47 FAILED
-  CreateUser("alice") → Success ✓
-  CreateTodo("alice", "task-1", "Buy milk") → Success ✓
-  GetTodo("alice", "task-1") → MISMATCH
-
-  Expected: Title = "Buy milk", Completed = false
-  Actual: Title = "Buy milk", Completed = false, CreatedAt = "2026-05-24T10:30:00Z"
-
-  Validation failed: response has unexpected field 'CreatedAt'
-```
-
-Wait — did the implementation add a new field, or did you accidentally tighten the model's expectations? If you recently edited the model, you might have introduced the regression.
-
-### The Core Challenge
-
-When a test fails, there are two possibilities:
-
-1. **The implementation is wrong** — This is a real bug. The model is correct.
-2. **The model regressed** — The model changed in a way that rejects previously-valid behavior.
-
-You can't tell which without additional information.
-
----
-
-## Solution: Trace Databases
-
-A **trace database** is a collection of recorded request/response pairs from known-good test runs. After every model change, you replay these traces through the model. If a previously-accepted trace is now rejected, you have a regression.
-
-### The Pattern
-
-1. **Record traces** from successful test runs
-2. **Store them** in a file or database
-3. **Replay them** against the model after changes
-4. **Investigate** any traces that fail
-
-### Recording Traces
-
-A trace is a starting state plus a sequence of (operation, request, response) tuples:
+A trace is a starting state plus `(operation, request, response)` steps. Record them during `RunTests`:
 
 ```csharp
-public class Trace
-{
-    public string InitialStateJson { get; set; }
-    public List<TraceStep> Steps { get; set; } = new();
-}
+public class Trace { public string InitialStateJson { get; set; } public List<TraceStep> Steps { get; set; } = new(); }
+public class TraceStep { public string OperationName { get; set; } public string RequestJson { get; set; } public string ResponseJson { get; set; } }
 
-public class TraceStep
-{
-    public string OperationName { get; set; }
-    public string RequestJson { get; set; }
-    public string ResponseJson { get; set; }
-}
-```
-
-During test execution, capture traces using `AfterEach`:
-
-```csharp
 var allTraces = new List<Trace>();
 Trace currentTrace = null;
 
 var results = await spec.RunTests(context, initialState, testCases, new TestExecutionOptions
 {
-    BeforeEach = (info) =>
-    {
-        // Start a new trace with the initial state
-        currentTrace = new Trace
-        {
-            InitialStateJson = JsonSerializer.Serialize(initialState),
-            Steps = new()
-        };
-    },
-    OnStepExecuted = (stepInfo) =>
+    BeforeEach = info => currentTrace = new Trace { InitialStateJson = JsonSerializer.Serialize(initialState) },
+    OnStepExecuted = stepInfo =>
     {
         if (stepInfo.IsSingleOperation)
-        {
             currentTrace.Steps.Add(new TraceStep
             {
                 OperationName = stepInfo.Operation.Name,
                 RequestJson = JsonSerializer.Serialize(stepInfo.Request),
                 ResponseJson = JsonSerializer.Serialize(stepInfo.Response)
             });
-        }
     },
-    AfterEach = (info) =>
-    {
-        if (info.Success)
-        {
-            allTraces.Add(currentTrace);
-        }
-    }
+    AfterEach = info => { if (info.Success) allTraces.Add(currentTrace); }
 });
 
-// Save all successful traces
-var json = JsonSerializer.Serialize(allTraces, new JsonSerializerOptions { WriteIndented = true });
-File.WriteAllText("traces/golden-traces.json", json);
+File.WriteAllText("traces/golden-traces.json",
+    JsonSerializer.Serialize(allTraces, new JsonSerializerOptions { WriteIndented = true }));
 ```
 
-### Replaying Traces
-
-Replay each trace from its starting state, validating each step:
+Replay each trace from its starting state, chaining the returned `StateProfile`:
 
 ```csharp
 [Test]
 public void ModelAcceptsPreviouslyValidTraces()
 {
     var spec = CreateSpec();
-    var tracesJson = File.ReadAllText("traces/golden-traces.json");
-    var traces = JsonSerializer.Deserialize<List<Trace>>(tracesJson);
-
+    var traces = JsonSerializer.Deserialize<List<Trace>>(File.ReadAllText("traces/golden-traces.json"));
     var failures = new List<string>();
 
     foreach (var trace in traces)
     {
-        // Start from the trace's initial state
-        var state = JsonSerializer.Deserialize<AppState>(trace.InitialStateJson);
-        var stateProfile = new StateProfile(state);
-
+        var stateProfile = new StateProfile(JsonSerializer.Deserialize<AppState>(trace.InitialStateJson));
         foreach (var step in trace.Steps)
         {
             var operation = spec.GetOperation(step.OperationName);
             var request = DeserializeRequest(step.OperationName, step.RequestJson);
             var response = DeserializeResponse(step.OperationName, step.ResponseJson);
-
             try
             {
-                var (isValid, message, updatedProfile) = spec.Allows(
-                    operation, request, response, stateProfile);
-
-                if (!isValid)
-                {
-                    failures.Add($"{step.OperationName}: Response no longer accepted. {message}");
-                    break;  // Stop this trace on first failure
-                }
-
-                stateProfile = updatedProfile;  // Continue with updated state
+                var (isValid, message, updatedProfile) = spec.Allows(operation, request, response, stateProfile);
+                if (!isValid) { failures.Add($"{step.OperationName}: Response no longer accepted. {message}"); break; }
+                stateProfile = updatedProfile;
             }
             catch (Exception ex)
             {
@@ -290,48 +117,10 @@ public void ModelAcceptsPreviouslyValidTraces()
 }
 ```
 
-The key insight: `spec.Allows()` returns the updated `StateProfile`, so you can chain through the whole trace — just like the test executor does.
+When a change is meant to alter what the model accepts: run the replay and watch it fail, review each failure and confirm it is the intended change, re-record the golden traces, and commit the model change with the updated traces. The database works as approval testing for the model.
 
-### When Failures Are Expected
-
-Sometimes you *intend* to change what the model accepts. In that case:
-
-1. Run the replay test — it fails
-2. Review the failures — confirm they're expected
-3. Update the trace database with new golden traces
-4. Commit both the model change and the updated traces
-
-The trace database becomes a form of **approval testing** for your model.
-
----
-
-## Practical Tips
-
-### Start Small
-
-You don't need to record every trace from every test run. Start with a representative sample:
-
-- A few traces per operation
-- Cover success and error paths
-- Include edge cases you've debugged before
-
-### Version Your Traces
-
-Store traces in version control alongside your model. When you change the model, the diff shows both the code change and which traces were updated.
-
-### Automate in CI
-
-Run trace replay as part of your CI pipeline. Any model change that breaks existing traces requires explicit acknowledgment (updating the trace files).
-
----
-
-## Summary
-
-| Problem | Detection | Prevention |
-|---------|-----------|------------|
-| Runtime errors in model | Run test generation without a live system | Defensive coding in `Apply` methods |
-| Silent regressions | Replay trace database after changes | Review trace diffs in code review |
-
-The model validates your implementation. The trace database validates your model.
-
-> **Note**: The trace database also helps with Problem 1 — if your model crashes during replay, you've found a regression.
+## Practical tips
+- Start small: a few traces per operation, success and error paths, and edge cases you've debugged before.
+- Keep traces in version control beside the model, so a diff shows the code change and which traces changed; review trace diffs in code review.
+- Run the replay in CI, so a model change that breaks existing traces needs explicit acknowledgment (updated trace files).
+- Code `Apply` defensively to prevent runtime errors.

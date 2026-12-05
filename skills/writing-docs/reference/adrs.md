@@ -1,6 +1,6 @@
 # Architecture decision records
 
-Part of the writing-docs skill. The core rules in [SKILL.md](../SKILL.md) still apply.
+Part of writing-docs: the rules in [SKILL.md](../SKILL.md) apply.
 
 - Write an ADR for a decision that is expensive to reverse: a datastore, a core dependency, the data model, auth, the API style, or the deploy topology.
 - Follow the repo's existing ADR location, numbering, and headings. With none, use `docs/adr/NNNN-short-title.md`. Never start a second scheme; if two already exist, say so instead of picking one silently.

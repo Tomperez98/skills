@@ -1,6 +1,6 @@
 # Web performance
 
-Part of the building-interfaces skill. The core rules in [SKILL.md](../SKILL.md) still apply.
+Part of building-interfaces: the rules in [SKILL.md](../SKILL.md) apply.
 
 - Targets at the 75th percentile of real users: Largest Contentful Paint (LCP) at most 2.5 s, Interaction to Next Paint (INP) at most 200 ms, Cumulative Layout Shift (CLS) at most 0.1. Measure on a throttled mid-range phone profile, not a dev laptop.
 - Measure before and after each change, the same way each time. Keep only changes that beat run-to-run variance.

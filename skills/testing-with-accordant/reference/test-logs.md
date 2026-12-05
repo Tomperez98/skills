@@ -1,264 +1,58 @@
 # Test Logs
 
-Part of the testing-with-accordant skill. The core rules in [SKILL.md](../SKILL.md) still apply and win on conflict. Adapted from the Accordant docs page [how-to/test-logs.md](https://github.com/microsoft/accordant/blob/main/docs/how-to/test-logs.md) (MIT, see [NOTICE.md](../NOTICE.md)).
+Adapted from the Accordant docs page [how-to/test-logs.md](https://github.com/microsoft/accordant/blob/main/docs/how-to/test-logs.md) (MIT, see [NOTICE.md](../NOTICE.md)). [SKILL.md](../SKILL.md) wins on conflict.
 
 ## Contents
-- [Where Logs Go By Default](#where-logs-go-by-default)
-- [Customizing the Output Directory](#customizing-the-output-directory)
-- [Redirecting Log Output](#redirecting-log-output)
-- [Adding Timestamps](#adding-timestamps)
-- [Indentation for Nested Logging](#indentation-for-nested-logging)
-- [Emitting Your Own Log Lines](#emitting-your-own-log-lines)
-- [HTTP Diagnostic Logging](#http-diagnostic-logging)
-- [Finding Logs After a Test Run](#finding-logs-after-a-test-run)
-- [Summary](#summary)
+- [Where logs go](#where-logs-go)
+- [Output directory](#output-directory)
+- [Redirecting, timestamps, custom lines](#redirecting-timestamps-custom-lines)
+- [HTTP diagnostic logging](#http-diagnostic-logging)
 
-> **TL;DR**: Accordant writes detailed logs to `{assembly}/test-logs/{timestamp}/test-runner.txt`. You can customize the location, redirect output, add timestamps, and enable HTTP diagnostic logging.
+## Where logs go
+Each run writes `test-runner.txt` (test case descriptions, operation requests and responses, validation results, success/failure messages) to a timestamped folder next to the test assembly: `bin/Debug/<tfm>/test-logs/<yyyy-MM-dd-HH-mm-ss-ms>/test-runner.txt`. To find them: the test output prints the directory; otherwise look under `test-logs/` in the output directory and take the newest folder.
 
----
-
-## Where Logs Go By Default
-
-When you run tests, Accordant writes logs to a timestamped folder next to your test assembly:
-
-```
-bin/Debug/net8.0/
-├── YourTests.dll
-└── test-logs/
-    └── 2026-05-24-14-32-17-ms/
-        └── test-runner.txt
-```
-
-The folder name includes a timestamp so each test run gets its own logs. Inside, `test-runner.txt` contains:
-- Test case descriptions
-- Operation executions (requests and responses)
-- Validation results
-- Success/failure messages
-
----
-
-## Customizing the Output Directory
-
-### For All Logs
-
-Set the output directory before running tests:
+## Output directory
 
 ```csharp
-Logger.AsyncLocalOutputDirectory.Value = @"C:\my-logs\accordant";
-```
+Logger.AsyncLocalOutputDirectory.Value = Path.Combine("test-results", runId);  // all logs; a predictable path for CI
 
-### For a Scoped Section
-
-Use the `Logger` disposable to temporarily change the directory:
-
-```csharp
-using (new Logger(outputDirectory: @"C:\my-logs\special-run"))
+using (new Logger(outputDirectory: specialDir))   // only inside this block, then back to the previous directory
 {
-    // Logs in this block go to the custom directory
     await spec.RunTests(...);
 }
-// Back to the previous directory
 ```
 
----
-
-## Redirecting Log Output
-
-By default, logs write to a file. You can redirect them anywhere — console, test output, a custom sink:
-
-### To Console
+## Redirecting, timestamps, custom lines
+`Logger.LogLambda` replaces the file sink with any sink:
 
 ```csharp
 Logger.LogLambda = logLine => Console.WriteLine(logLine);
+Logger.LogLambda = logLine => _output.WriteLine(logLine);      // xUnit: ITestOutputHelper from the test class constructor
+Logger.LogLambda = logLine => TestContext.WriteLine(logLine);  // NUnit in [SetUp]; MSTest in [TestInitialize] with a TestContext property
 ```
 
-### To Test Output (xUnit)
+Several destinations: write to each inside one lambda.
 
 ```csharp
-public class MyTests
+Logger.AsyncLocalEmitTimestamp.Value = true;     // prefix each line with a timestamp
+Logger.Log($"Applying CreateUser for '{userId}'"); // your own line, anywhere, including inside Apply
+using (new Logger(indent: true))                  // indent lines logged inside the block
 {
-    private readonly ITestOutputHelper _output;
-
-    public MyTests(ITestOutputHelper output)
-    {
-        _output = output;
-        Logger.LogLambda = logLine => _output.WriteLine(logLine);
-    }
+    Logger.Log("Checking field A");
 }
+using (new Logger(indent: true, emitTimestamp: true, outputDirectory: path)) { /* scoped settings combine */ }
 ```
 
-### To Test Output (NUnit)
-
-```csharp
-[SetUp]
-public void Setup()
-{
-    Logger.LogLambda = logLine => TestContext.WriteLine(logLine);
-}
-```
-
-### To Test Output (MSTest)
-
-```csharp
-public TestContext TestContext { get; set; }
-
-[TestInitialize]
-public void Initialize()
-{
-    Logger.LogLambda = logLine => TestContext.WriteLine(logLine);
-}
-```
-
-### To Multiple Destinations
-
-```csharp
-Logger.LogLambda = logLine =>
-{
-    Console.WriteLine(logLine);
-    File.AppendAllText("my-log.txt", logLine + Environment.NewLine);
-};
-```
-
----
-
-## Adding Timestamps
-
-Enable timestamps to see when each log line was emitted:
-
-```csharp
-Logger.AsyncLocalEmitTimestamp.Value = true;
-```
-
-Output becomes:
-
-```
-5/24/2026 2:32:17 PM Executing 50 sequential tests.
-5/24/2026 2:32:17 PM Test Case: 1 of 50
-5/24/2026 2:32:18 PM     Executing "CreateAccount"
-```
-
-You can also enable timestamps for a scoped section:
-
-```csharp
-using (new Logger(emitTimestamp: true))
-{
-    // Timestamps enabled here
-    await spec.RunTests(...);
-}
-```
-
----
-
-## Indentation for Nested Logging
-
-Accordant uses indentation to show structure. You can add more indentation for custom logging:
-
-```csharp
-Logger.Log("Starting custom validation");
-using (new Logger(indent: true))
-{
-    Logger.Log("Checking field A");  // Indented
-    Logger.Log("Checking field B");  // Indented
-}
-Logger.Log("Validation complete");   // Back to original level
-```
-
-Output:
-
-```
-Starting custom validation
-    Checking field A
-    Checking field B
-Validation complete
-```
-
----
-
-## Emitting Your Own Log Lines
-
-Call `Logger.Log()` anywhere to add custom messages:
-
-```csharp
-spec.Operation<string, ApiResult<User>>("CreateUser", (userId, state) =>
-{
-    Logger.Log($"Applying CreateUser for '{userId}'");
-    
-    if (state.Users.ContainsKey(userId))
-    {
-        Logger.Log($"  User already exists, expecting conflict");
-        return Expect.That<ApiResult<User>>(r => r.IsConflict)
-               .SameState();
-    }
-    
-    Logger.Log($"  User is new, expecting success");
-    // ...
-});
-```
-
----
-
-## HTTP Diagnostic Logging
-
-When using `HttpExecutable` for HTTP operations, you can enable detailed request/response logging:
+## HTTP diagnostic logging
+With `HttpExecutable` for HTTP operations:
 
 ```csharp
 var httpExecutable = new HttpExecutable
 {
-    EmitDiagnosticLogs = true,           // Enable HTTP logging
-    EmitCorrelationId = true,            // Include correlation IDs for tracing
-    MaxLogLineLength = 4096,             // Increase max line length (default: 2KB)
-    TrimLogLinesIfTooLong = true         // Truncate long responses
+    EmitDiagnosticLogs = true,    // log method, URL, status, body
+    EmitCorrelationId = true,     // [abc123] prefix to trace one request
+    MaxLogLineLength = 4096,      // default 2KB
+    TrimLogLinesIfTooLong = true  // truncate long responses
 };
+httpExecutable.LogLineEmitter = logLine => _httpLogger.LogDebug(logLine);  // default: Logger.Log()
 ```
-
-This logs HTTP details like:
-
-```
-[abc123] Executing GET https://api.example.com/users/alice
-[abc123] Response: 200 OK
-[abc123] Body: {"userId":"alice","name":"Alice"}
-```
-
-### Custom Log Emitter for HTTP
-
-By default, HTTP logs go to `Logger.Log()`. You can redirect them:
-
-```csharp
-httpExecutable.LogLineEmitter = logLine => 
-{
-    // Send HTTP logs somewhere specific
-    _httpLogger.LogDebug(logLine);
-};
-```
-
----
-
-## Finding Logs After a Test Run
-
-If you're not sure where logs went:
-
-1. Check the test output for the path (Accordant logs the directory)
-2. Look in `bin/Debug/net8.0/test-logs/` (or your output directory)
-3. Sort by date — the most recent folder is your latest run
-
-### Keeping Logs Organized
-
-For CI/CD, set a predictable output directory:
-
-```csharp
-var runId = Environment.GetEnvironmentVariable("BUILD_ID") ?? DateTime.Now.ToString("yyyy-MM-dd-HH-mm-ss");
-Logger.AsyncLocalOutputDirectory.Value = Path.Combine("test-results", runId);
-```
-
----
-
-## Summary
-
-| Task | Code |
-|------|------|
-| Change output directory | `Logger.AsyncLocalOutputDirectory.Value = path;` |
-| Redirect to console | `Logger.LogLambda = Console.WriteLine;` |
-| Add timestamps | `Logger.AsyncLocalEmitTimestamp.Value = true;` |
-| Log custom message | `Logger.Log("message");` |
-| Enable HTTP logging | `httpExecutable.EmitDiagnosticLogs = true;` |
-| Scoped settings | `using (new Logger(indent: true, emitTimestamp: true, outputDirectory: path))` |
