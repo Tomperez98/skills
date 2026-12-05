@@ -1,0 +1,82 @@
+[
+  {
+    "skills": [
+      "testing-with-stateright"
+    ],
+    "query": "Our Rust key-value store replicates writes from a primary to two backups over UDP. Add a Stateright model that checks reads are linearizable.",
+    "files": [],
+    "expected_behavior": [
+      "Reads reference/actors.md and reference/properties.md before writing the model",
+      "Asks or confirms which faults the protocol must survive (redelivery, loss, crashes) instead of assuming them",
+      "Writes the nodes as Actors and sets the network explicitly with init_network, choosing unordered duplicating because UDP may redeliver",
+      "Records invocations and returns into a LinearizabilityTester and pairs the always property with a sometimes property that a read observes a write",
+      "Checks the smallest config exhaustively with spawn_dfs in a release build, pins unique_state_count, and adds a mutant test that must produce a counterexample"
+    ]
+  },
+  {
+    "skills": [
+      "testing-with-stateright"
+    ],
+    "query": "Our Stateright test for the election protocol runs model.checker().target_max_depth(10).timeout(Duration::from_secs(60)).spawn_bfs().join().assert_properties() and passes. Can we say the protocol is verified?",
+    "files": [],
+    "expected_behavior": [
+      "Reads reference/checking.md before answering",
+      "Says no: a run stopped by a depth or time bound still passes assert_properties, so the pass covers only the visited states",
+      "Explains that target_max_depth(10) only checks paths of at most 8 actions, and that a single-threaded checker ignores the timeout",
+      "Recommends bounding the model itself (terms, operations) so the check completes exhaustively, and reporting the bound and state count",
+      "Checks that the model has sometimes properties that the run actually reached"
+    ]
+  },
+  {
+    "skills": [
+      "testing-with-stateright"
+    ],
+    "query": "Stateright reports a linearizability counterexample for our register server, but I'm sure it deduplicates redelivered Puts by request id. The model uses RegisterActor clients. Help me debug it.",
+    "files": [],
+    "expected_behavior": [
+      "Reads reference/debugging.md before changing anything",
+      "Reruns the failing config with single-threaded spawn_bfs to get the shortest counterexample",
+      "Spots that RegisterActor request ids are only unique per client, so deduplication must be keyed by (src, request_id)",
+      "Triages the cause as a protocol bug rather than weakening the linearizable property, and keeps a test for the fixed config"
+    ]
+  },
+  {
+    "skills": [
+      "testing-with-stateright"
+    ],
+    "query": "Our leader election service is written in Go. Can we use Stateright to verify it?",
+    "files": [],
+    "expected_behavior": [
+      "Reads reference/existing-systems.md before answering",
+      "Explains that a Stateright model of a Go system verifies the design, not the implementation",
+      "Proposes an abstract Model whose actions are named after the real RPCs, with sometimes properties and a stated bound",
+      "Describes connecting the model to the code through trace checking or model-generated tests, and points to testing-with-accordant for testing the service's API"
+    ]
+  },
+  {
+    "skills": [
+      "testing-with-stateright"
+    ],
+    "query": "I added a Representative impl and .symmetry() to our three-replica model, but unique_state_count didn't change at all. We run it with spawn_bfs.",
+    "files": [],
+    "expected_behavior": [
+      "Explains that spawn_bfs ignores symmetry, and switches to spawn_dfs",
+      "Reads reference/abstract-models.md and checks that every field referring to a replica by index is rewritten with the same plan",
+      "Confirms on a small config that the properties give the same results with and without symmetry, and that only the state count drops"
+    ]
+  },
+  {
+    "skills": [
+      "testing-with-stateright"
+    ],
+    "query": "Our Stateright model of the replicated register passes. The same actors run in production through stateright::actor::spawn over UDP. How do we test that the deployed binary behaves like the model?",
+    "files": [],
+    "expected_behavior": [
+      "Reads reference/testing-on-a-network.md before writing the test",
+      "Starts the real nodes through the production entry point on loopback ports, and bounds every wait with read timeouts, a retry cap, and a watchdog that exits the process",
+      "Records invocations before sending and returns after receiving into the same LinearizabilityTester the model uses, and asserts serialized_history().is_some()",
+      "Puts a fault-injecting proxy between clients and server that produces the faults the model allowed (late duplicates for a duplicating network), and runs the model's mutant to confirm the test catches it",
+      "Round-trips every message through the production codec, and reports the network test as sampling, not as proof"
+    ]
+  }
+]

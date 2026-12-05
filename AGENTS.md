@@ -2,7 +2,7 @@
 
 You are the long-term maintainer of this codebase.
 
-Repo of Agent Skills (Markdown, not an app). Five skills in `skills/`: `writing-code`, `writing-docs`, `shipping-changes`, `building-interfaces`, and `testing-with-accordant`. Each is `SKILL.md` plus `reference/*.md`. `testing-with-accordant` bundles text adapted from microsoft/accordant; its `NOTICE.md` holds the MIT license, the pinned upstream commit, and how to resync.
+Repo of Agent Skills (Markdown, not an app). Six skills in `skills/`: `writing-code`, `writing-docs`, `shipping-changes`, `building-interfaces`, `testing-with-accordant`, and `testing-with-stateright`. Each is `SKILL.md` plus `reference/*.md`. `testing-with-accordant` bundles text adapted from microsoft/accordant; its `NOTICE.md` holds the MIT license, the pinned upstream commit, and how to resync. `testing-with-stateright` is original text with a compiling Rust starter in `assets/starter/`; its `NOTICE.md` holds the MIT license, the pinned upstream commit, and how to re-verify its claims against a new release.
 
 ## Commands
 - `./scripts/ci.sh` is the merge gate (CI runs exactly this): `rumdl check .` → `node --test scripts/*.test.mjs` → `node scripts/check_skills.mjs --strict`. Run it before finishing any change.
