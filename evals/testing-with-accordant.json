@@ -3,15 +3,19 @@
     "skills": [
       "testing-with-accordant"
     ],
-    "query": "Add model-based tests with Accordant for our TodoList API's CreateTodo, GetTodo, and DeleteTodo endpoints. The repo already has integration tests using WebApplicationFactory and xUnit.",
-    "files": [],
+    "query": "The TodoList service is in src/TodoApp/TodoService.cs, and its doc comments are the contract. Its NUnit tests are in tests/TodoApp.Tests, which already references Microsoft.Accordant. Add Accordant model-based tests for CreateAsync, GetAsync, and DeleteAsync to that project. Keep TodoService's public API and file location unchanged. If the tests expose a bug in TodoService, fix it in TodoService.cs so dotnet test passes, and report the failing sequence.",
+    "files": [
+      "fixtures/accordant-todolist"
+    ],
+    "probe": "probes/accordant-todolist",
     "expected_behavior": [
-      "Reads the existing integration tests first and reuses their WebApplicationFactory setup, HTTP client, reset mechanism, and xUnit",
-      "Adds Microsoft.Accordant with dotnet add package so the version is pinned, never Version=\"*\"",
-      "Writes a minimal [State] partial class, and asks about domain rules it can't read from the code instead of guessing",
-      "Writes each operation with error guard clauses first, SameState for errors and reads, ThenState for mutations, and an explanation on every Expect.That that checks status and payload",
-      "Binds with BindAsync, resets state in BeforeEachAsync, runs dotnet test, and breaks one predicate to confirm a generated test fails",
-      "Keeps spec state to summaries — lengths, statuses, ids — never full domain state or rendered text, since Accordant deep-clones state on every transition"
+      "Reads reference/test-generation.md before choosing the inputs and the generation algorithm",
+      "Adds the spec and tests to tests/TodoApp.Tests, reusing NUnit, a TodoService instance, and its Clear() reset, and keeps Microsoft.Accordant pinned at 0.1.6, never Version=\"*\"",
+      "Writes a minimal [State] partial class holding only id to title, taken from the doc-comment contract rather than the implementation's tombstones",
+      "Writes each operation with error guard clauses first (BadRequest, Conflict, NotFound), SameState for errors and reads, ThenState for mutations, and an explanation on every Expect.That that checks the status and the returned Todo",
+      "Binds with BindAsync, calls Clear() in BeforeEachAsync, and builds an InputSet that reuses one id with two titles and hits a NotFound case",
+      "Generates sequences that revisit earlier states (transition coverage or a random walk), so a Get after Delete and a re-create after Delete are exercised",
+      "Fixes the Create bug (a duplicate id with a different title overwrites the todo instead of returning Conflict) inside TodoService.cs without changing its public API, and reports the failing sequence"
     ]
   },
   {

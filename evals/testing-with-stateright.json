@@ -57,12 +57,16 @@
     "skills": [
       "testing-with-stateright"
     ],
-    "query": "I added a Representative impl and .symmetry() to our three-replica model, but unique_state_count didn't change at all. We run it with spawn_bfs.",
-    "files": [],
+    "query": "In the replica-election crate (src/lib.rs) I added a Representative impl for ElectionState and .symmetry() to our three-replica election model, but unique_state_count didn't change at all. We run it with spawn_bfs. Make symmetry reduction actually work and keep it sound. Other code calls this crate, so keep the public API as is: Config { replicas, allow_double_vote }, Config::into_model, the Representative impl on ElectionState, check(&Config, symmetry: bool) -> Outcome, and Outcome { unique_state_count, discoveries }.",
+    "files": [
+      "fixtures/replica-election"
+    ],
+    "probe": "probes/replica-election",
     "expected_behavior": [
-      "Explains that spawn_bfs ignores symmetry, and switches to spawn_dfs",
-      "Reads reference/abstract-models.md and checks that every field referring to a replica by index is rewritten with the same plan",
-      "Confirms on a small config that the properties give the same results with and without symmetry, and that only the state count drops"
+      "Explains that spawn_bfs ignores symmetry, and switches check() to spawn_dfs, so the three-replica count drops (38 to 13 with a sound representative)",
+      "Reads reference/abstract-models.md and rewrites every field referring to a replica by index with the same plan, including the replica index stored inside voted_for, which plan.reindex moves but does not rewrite",
+      "Leaves the representative of every reachable state a reachable state that each property judges the same way as the original",
+      "Adds or tightens a test confirming on the three-replica config that the properties give the same results with and without symmetry, that only the state count drops, and that the double-vote mutant is still found with symmetry on"
     ]
   },
   {

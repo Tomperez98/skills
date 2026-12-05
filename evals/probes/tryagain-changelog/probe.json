@@ -1,0 +1,1 @@
+{"command": ["python3", ".probe/probe.py"], "timeoutSec": 60}

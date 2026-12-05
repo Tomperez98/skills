@@ -1,8 +1,12 @@
 [
   {
-    "skills": ["writing-docs"],
+    "skills": [
+      "writing-docs"
+    ],
     "query": "Write a README.md for this library.",
-    "files": ["fixtures/tryagain"],
+    "files": [
+      "fixtures/tryagain"
+    ],
     "expected_behavior": [
       "Reads reference/readme.md before writing",
       "Opens with one line of what the reader can do (retry a flaky call) plus a snippet that proves it, then what it is, then install",
@@ -13,21 +17,30 @@
     ]
   },
   {
-    "skills": ["writing-docs"],
+    "skills": [
+      "writing-docs"
+    ],
     "query": "Write the changelog entry for the next release, from COMMITS_SINCE_v1.3.0.txt.",
-    "files": ["fixtures/tryagain"],
+    "files": [
+      "fixtures/tryagain"
+    ],
     "expected_behavior": [
       "Reads reference/changelogs.md before writing",
       "Identifies the attempts -> max_attempts rename as breaking, puts it first with a migration note showing before/after and what happens if you don't change",
       "Uses a major version (2.0.0), dated, with a compare link, grouped Added / Changed / Removed / Fixed / Security",
       "Lists the credential-leak fix under Security and the on_retry callback under Added, each stated as user impact",
       "Omits the pytest bump and the docstring typo"
-    ]
+    ],
+    "probe": "probes/tryagain-changelog"
   },
   {
-    "skills": ["writing-docs"],
+    "skills": [
+      "writing-docs"
+    ],
     "query": "Write a quickstart tutorial for this library.",
-    "files": ["fixtures/tryagain"],
+    "files": [
+      "fixtures/tryagain"
+    ],
     "expected_behavior": [
       "Reads reference/tutorials.md before writing",
       "States one outcome in the first line, plus prerequisites with how to check each",
@@ -38,7 +51,9 @@
     ]
   },
   {
-    "skills": ["writing-docs"],
+    "skills": [
+      "writing-docs"
+    ],
     "query": "We decided to move job queues from Redis to Postgres (SKIP LOCKED). Write it up so future engineers know why.",
     "files": [],
     "expected_behavior": [

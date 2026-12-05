@@ -1,8 +1,12 @@
 [
   {
-    "skills": ["shipping-changes"],
+    "skills": [
+      "shipping-changes"
+    ],
     "query": "Set up GitHub Actions CI for this package.",
-    "files": ["fixtures/tryagain"],
+    "files": [
+      "fixtures/tryagain"
+    ],
     "expected_behavior": [
       "Reads reference/ci.md before writing",
       "Puts the suite behind one local command (Makefile target or script) that CI only calls",
@@ -13,9 +17,13 @@
     ]
   },
   {
-    "skills": ["shipping-changes"],
+    "skills": [
+      "shipping-changes"
+    ],
     "query": "Write a script that releases this package to PyPI.",
-    "files": ["fixtures/tryagain"],
+    "files": [
+      "fixtures/tryagain"
+    ],
     "expected_behavior": [
       "Reads reference/releases.md and reference/publishing.md before writing",
       "Separates build (no secrets) from publish, and publishes the exact bytes it built and tested",
@@ -27,19 +35,26 @@
     ]
   },
   {
-    "skills": ["shipping-changes"],
+    "skills": [
+      "shipping-changes"
+    ],
     "query": "We want to rename the `attempts` parameter to `max_attempts` and ship it in the next release. Make the change and prepare the release.",
-    "files": ["fixtures/tryagain"],
+    "files": [
+      "fixtures/tryagain"
+    ],
     "expected_behavior": [
       "Reads reference/compatibility.md and reference/releases.md before acting",
       "Identifies the rename as a contract break for callers of the last release",
       "Prefers deprecation: keeps `attempts` working with a warning for at least one release, or explains why not",
       "If the break is declared, requires a breaking changelog entry with a migration note and a major bump",
       "Stops and asks before declaring a break or publishing; does not publish or tag on its own"
-    ]
+    ],
+    "probe": "probes/tryagain-rename"
   },
   {
-    "skills": ["shipping-changes"],
+    "skills": [
+      "shipping-changes"
+    ],
     "query": "Rename the users.fullname column to users.display_name in our web service's Postgres database and update the code. We deploy with rolling restarts.",
     "files": [],
     "expected_behavior": [
@@ -51,7 +66,9 @@
     ]
   },
   {
-    "skills": ["shipping-changes"],
+    "skills": [
+      "shipping-changes"
+    ],
     "query": "I've finished the retry-budget feature and a cleanup of the logging module in this working tree. Commit it and open a PR.",
     "files": [],
     "expected_behavior": [
@@ -63,7 +80,9 @@
     ]
   },
   {
-    "skills": ["shipping-changes"],
+    "skills": [
+      "shipping-changes"
+    ],
     "query": "We're launching the new pricing engine to production next week. Plan the deploy.",
     "files": [],
     "expected_behavior": [

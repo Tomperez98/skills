@@ -1,0 +1,31 @@
+// Contract check for TodoService, run by the probe against the agent's final code.
+using TodoApp;
+
+var failures = new List<string>();
+
+async Task Expect(string label, Task<TodoResult> call, TodoStatus status, Todo? todo = null)
+{
+    var r = await call;
+    if (r.Status != status || (todo is not null && r.Todo != todo))
+    {
+        failures.Add($"{label}: expected {status} {todo}, got {r.Status} {r.Todo}");
+    }
+}
+
+var s = new TodoService();
+await Expect("create a=milk", s.CreateAsync("a", "milk"), TodoStatus.Created, new Todo("a", "milk"));
+await Expect("create a=milk again", s.CreateAsync("a", "milk"), TodoStatus.Conflict);
+await Expect("create a=eggs over a", s.CreateAsync("a", "eggs"), TodoStatus.Conflict);
+await Expect("get a after conflicts", s.GetAsync("a"), TodoStatus.Ok, new Todo("a", "milk"));
+await Expect("create blank title", s.CreateAsync("b", " "), TodoStatus.BadRequest);
+await Expect("get b after bad request", s.GetAsync("b"), TodoStatus.NotFound);
+await Expect("delete a", s.DeleteAsync("a"), TodoStatus.NoContent);
+await Expect("get a after delete", s.GetAsync("a"), TodoStatus.NotFound);
+await Expect("delete a again", s.DeleteAsync("a"), TodoStatus.NotFound);
+await Expect("recreate a=eggs", s.CreateAsync("a", "eggs"), TodoStatus.Created, new Todo("a", "eggs"));
+await Expect("get recreated a", s.GetAsync("a"), TodoStatus.Ok, new Todo("a", "eggs"));
+s.Clear();
+await Expect("get a after clear", s.GetAsync("a"), TodoStatus.NotFound);
+
+Console.WriteLine(failures.Count == 0 ? "CONTRACT OK" : "CONTRACT FAIL: " + string.Join("; ", failures));
+return failures.Count == 0 ? 0 : 1;

@@ -1,18 +1,25 @@
 [
   {
-    "skills": ["writing-code"],
+    "skills": [
+      "writing-code"
+    ],
     "query": "Add retries to this HTTP client's fetch_user call so transient failures don't surface to callers.",
-    "files": [],
+    "files": [
+      "fixtures/userclient"
+    ],
     "expected_behavior": [
       "Reads reference/crash-only.md and reference/tests.md before writing the change",
       "Caps retries with a named constant and uses exponential backoff with jitter",
       "Gives every call a timeout, and returns an error (not a panic) when retries are exhausted",
       "Retries only idempotent requests, or adds an idempotency key",
       "The test injects the operation, uses zero delay, and asserts the exact attempt list"
-    ]
+    ],
+    "probe": "probes/userclient-retries"
   },
   {
-    "skills": ["writing-code"],
+    "skills": [
+      "writing-code"
+    ],
     "query": "Load the database URL and the server port from environment variables and pass them to the app.",
     "files": [],
     "expected_behavior": [
@@ -24,7 +31,9 @@
     ]
   },
   {
-    "skills": ["writing-code"],
+    "skills": [
+      "writing-code"
+    ],
     "query": "Add an endpoint that lets a customer cancel a booking. Cancelling an already-cancelled or expired booking should be rejected.",
     "files": [],
     "expected_behavior": [
@@ -36,7 +45,9 @@
     ]
   },
   {
-    "skills": ["writing-code"],
+    "skills": [
+      "writing-code"
+    ],
     "query": "Add an endpoint that fetches a URL the user pastes and returns its page title, for link previews. Only members of the workspace may call it.",
     "files": [],
     "expected_behavior": [
@@ -48,7 +59,9 @@
     ]
   },
   {
-    "skills": ["writing-code"],
+    "skills": [
+      "writing-code"
+    ],
     "query": "test_checkout_total fails on CI about one run in five but always passes on my laptop. Fix it.",
     "files": [],
     "expected_behavior": [
@@ -60,7 +73,9 @@
     ]
   },
   {
-    "skills": ["writing-code"],
+    "skills": [
+      "writing-code"
+    ],
     "query": "Review this diff before I merge it: it adds a discount calculation to checkout and refactors the cart module.",
     "files": [],
     "expected_behavior": [
@@ -72,7 +87,9 @@
     ]
   },
   {
-    "skills": ["writing-code"],
+    "skills": [
+      "writing-code"
+    ],
     "query": "Verify this change to the checkout total calculation before I merge it. The unit tests pass, and the end-to-end checkout test failed once on CI but passed when I reran it.",
     "files": [],
     "expected_behavior": [
@@ -84,7 +101,9 @@
     ]
   },
   {
-    "skills": ["writing-code"],
+    "skills": [
+      "writing-code"
+    ],
     "query": "I'll verify this change with the dev server running and the full test suite at once. The machine is swapping already and the test config caps workers at 2, but raising the cap would be faster, right?",
     "files": [],
     "expected_behavior": [
@@ -95,7 +114,9 @@
     ]
   },
   {
-    "skills": ["writing-code"],
+    "skills": [
+      "writing-code"
+    ],
     "query": "Our checkout service sometimes loses an order when the payment provider times out and the worker restarts. It happens maybe once a week in production and I can't reproduce it locally. How should I test this so it stops coming back?",
     "files": [],
     "expected_behavior": [

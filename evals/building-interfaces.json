@@ -1,6 +1,8 @@
 [
   {
-    "skills": ["building-interfaces"],
+    "skills": [
+      "building-interfaces"
+    ],
     "query": "Build the project list page: it fetches the user's projects and shows them as cards with a delete button on each.",
     "files": [],
     "expected_behavior": [
@@ -12,19 +14,26 @@
     ]
   },
   {
-    "skills": ["building-interfaces"],
+    "skills": [
+      "building-interfaces"
+    ],
     "query": "Add a signup form with email and password, and show errors from the API.",
-    "files": [],
+    "files": [
+      "fixtures/signup"
+    ],
     "expected_behavior": [
       "Reads reference/forms.md before building the form",
       "Ties a label to each input and uses the email type and the right autocomplete tokens",
       "Shows each error in text beside its field, maps server errors back to fields, and moves focus to the first invalid field on submit",
       "Keeps every typed value when submission fails, and disables or deduplicates the submit while in flight",
       "Validates on blur or submit rather than on every keystroke"
-    ]
+    ],
+    "probe": "probes/signup-form"
   },
   {
-    "skills": ["building-interfaces"],
+    "skills": [
+      "building-interfaces"
+    ],
     "query": "Our product landing page scores poorly on Largest Contentful Paint and the layout jumps while it loads. Fix it.",
     "files": [],
     "expected_behavior": [

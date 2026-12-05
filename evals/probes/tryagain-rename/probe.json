@@ -1,0 +1,1 @@
+{"command": ["uv", "run", "--offline", "--no-project", "--python", "3.12", "--with", "pytest==8.3.3", "python", ".probe/probe.py"], "timeoutSec": 180}
