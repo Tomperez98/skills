@@ -276,6 +276,18 @@ export function judgePrompt({ query, behaviors, diff, final }) {
   ].join("\n");
 }
 
+/**
+ * Pair each rubric item with the judge's verdict, or null when any is missing:
+ * a missing verdict is a judge failure to retry, not a behavior the run lacked.
+ */
+export function matchVerdicts(behaviors, verdicts) {
+  const out = behaviors.map((behavior, index) => {
+    const v = (verdicts ?? []).find((x) => x.index === index);
+    return v ? { behavior, met: Boolean(v.met), reason: v.reason ?? "" } : null;
+  });
+  return out.every(Boolean) ? out : null;
+}
+
 /** Group graded runs by task and condition, and apply the rule for the mode. */
 export function scorecard(tasks, runs, conditions = ORDER) {
   return tasks.map((task) => {
@@ -482,10 +494,8 @@ async function gradeOne(runDir, task, repoSkills) {
   try {
     const parsed = JSON.parse(r.stdout);
     const structured = parsed.structured_output ?? JSON.parse(parsed.result);
-    verdicts = behaviors.map((behavior, index) => {
-      const v = structured.verdicts.find((x) => x.index === index);
-      return { behavior, met: Boolean(v?.met), reason: v?.reason ?? "no verdict" };
-    });
+    verdicts = matchVerdicts(behaviors, structured.verdicts);
+    if (!verdicts) throw new Error("a rubric item has no verdict");
   } catch (err) {
     console.error(`${path.basename(runDir)}: judge output unreadable (${err.message}); will retry next grade`);
     return;

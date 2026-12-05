@@ -113,6 +113,18 @@ describe("judge input", () => {
   });
 });
 
+describe("judge verdicts", () => {
+  test("every rubric item needs a verdict", () => {
+    const v = (index, met) => ({ index, met, reason: "r" });
+    assert.deepEqual(ev.matchVerdicts(["a", "b"], [v(1, false), v(0, true)]), [
+      { behavior: "a", met: true, reason: "r" },
+      { behavior: "b", met: false, reason: "r" },
+    ]);
+    assert.equal(ev.matchVerdicts(["a", "b"], [v(0, true)]), null);
+    assert.equal(ev.matchVerdicts(["a"], undefined), null);
+  });
+});
+
 describe("scoring and the pre-registered rule", () => {
   test("score is hits over total on a 0-10 scale", () => {
     assert.equal(ev.score([{ ok: true }, { ok: false }], [{ met: true }, { met: true }]), 7.5);
