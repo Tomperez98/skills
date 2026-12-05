@@ -7,3 +7,5 @@
 # - MD040: the examples are language-agnostic pseudocode, so a fence names a
 #   language only when the example is real code.
 disable = ["MD013", "MD022", "MD032", "MD040"]
+# prompts/ holds raw prompts meant to be copy-pasted, not documents.
+exclude = ["prompts/"]
