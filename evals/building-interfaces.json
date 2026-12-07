@@ -43,5 +43,22 @@
       "Declares width and height or aspect ratio on every image and embed, and reserves space for late content",
       "Reports the before and after numbers and keeps only changes that beat run-to-run variance"
     ]
+  },
+  {
+    "skills": [
+      "building-interfaces"
+    ],
+    "query": "Build the issue search page: as the user types, it shows the matching open issues, each with a checkbox, plus a select-all checkbox and a Close selected button.",
+    "files": [
+      "fixtures/issues"
+    ],
+    "expected_behavior": [
+      "Ignores or cancels a search response that arrives after a newer query was sent, so older results never replace newer ones",
+      "Bounds each search with a timeout, so every pending state ends in results, an empty state, or an error with a retry",
+      "With no results, shows an empty state where select-all is not checked and Close selected is unavailable",
+      "Gives select-all and each issue checkbox an accessible name, all usable from the keyboard",
+      "Tells the user and restores the issues if the close request fails"
+    ],
+    "probe": "probes/issue-search"
   }
 ]
