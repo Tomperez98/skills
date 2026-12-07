@@ -60,5 +60,21 @@
       "Tells the user and restores the issues if the close request fails"
     ],
     "probe": "probes/issue-search"
+  },
+  {
+    "skills": [
+      "building-interfaces"
+    ],
+    "query": "Add an account menu to the header. The button shows the user's name and opens a menu with Profile, Switch workspace, Settings, and Sign out; Switch workspace opens a submenu of the user's workspaces. Animate the menus opening and closing.",
+    "files": [
+      "fixtures/account-menu"
+    ],
+    "expected_behavior": [
+      "Animates only transform and opacity, in 300 ms or less, and drops movement under the reduced-motion preference",
+      "Keeps the submenu open while the pointer crosses other items on its way there, with a close delay or a safe triangle",
+      "Lets a click mid-animation interrupt it, never ignoring input while the menu animates",
+      "Opens and operates both menus from the keyboard; Escape closes them and returns focus to the button"
+    ],
+    "probe": "probes/account-menu"
   }
 ]
