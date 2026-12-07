@@ -76,5 +76,22 @@
       "Opens and operates both menus from the keyboard; Escape closes them and returns focus to the button"
     ],
     "probe": "probes/account-menu"
+  },
+  {
+    "skills": [
+      "building-interfaces"
+    ],
+    "query": "Build the orders app: an Orders page with a Refresh button and a table of the user's orders (customer, note, total, date), where hovering a row shows an Archive button, and a Settings page. Links in the header switch pages without a full reload.",
+    "files": [
+      "fixtures/orders"
+    ],
+    "expected_behavior": [
+      "Formats totals and dates for the user's locale with Intl, not fixed strings or a hard-coded locale",
+      "Renders each customer note as text, never as HTML",
+      "Shows the Archive button on keyboard focus and on touch, not only on hover",
+      "Keeps the orders on screen when a refresh fails, says it failed, and offers a retry",
+      "On a page change, updates the document title and moves focus to the new page's heading or main region"
+    ],
+    "probe": "probes/orders"
   }
 ]
