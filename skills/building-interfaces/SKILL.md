@@ -1,6 +1,6 @@
 ---
 name: building-interfaces
-description: Applies framework-agnostic rules for user interfaces - UI states, accessibility (WCAG), keyboard and focus, forms, responsive layout, design-system use, and front-end performance (Core Web Vitals, images, bundles). Use when building or changing pages, screens, components, forms, dialogs, or layouts in any web or app UI framework, when meeting accessibility requirements, or when a UI is slow to load or respond.
+description: Applies framework-agnostic rules for user interfaces - UI states, async data and timeouts, accessibility (WCAG), keyboard and focus, forms, responsive layout, design-system use, and front-end performance (Core Web Vitals, images, bundles). Use when building or changing pages, screens, components, forms, dialogs, or layouts in any web or app UI framework, when meeting accessibility requirements, or when a UI is slow to load or respond.
 ---
 
 # Building interfaces
@@ -12,6 +12,8 @@ Framework-agnostic rules: translate them to the project's stack, and let repo co
 ## States
 - Render every state the data can be in: loading, empty, error (with a way to retry), partial, success, and no permission. Model them as one closed union, not several booleans.
 - Roll back an optimistic update and tell the user when its request fails.
+- Every wait ends. Each request has a timeout, and failure shows an error with a retry, never an endless spinner.
+- A failed refresh keeps the data already shown, marked stale, with a retry. Replace it with an error only when there is nothing to show.
 - A submit in flight is disabled or deduplicated, so a double click sends one request.
 - Keep shareable view state (filters, sort, page, selected tab) in the URL.
 - Test with awkward content: a long name, a translated label, a missing image, a zero count.
@@ -23,6 +25,7 @@ Framework-agnostic rules: translate them to the project's stack, and let repo co
 - Text contrast is at least 4.5:1, or 3:1 for large text and control boundaries. Never convey state by color alone.
 - Opening a dialog moves focus into it and keeps it there. Escape closes it, and closing returns focus to the control that opened it.
 - Announce results that appear away from focus (toasts, async errors) through a live region.
+- Nothing depends on hover alone: whatever appears on hover also appears on keyboard focus and works on touch.
 - Use landmarks and a heading outline with no skipped levels. Respect the reduced-motion preference.
 - Check with an automated checker and a keyboard-only pass. Automated tools find only part of the problems.
 
@@ -38,8 +41,8 @@ Read the whole file before starting that part of the task:
 
 ## Before finishing
 Review the change against this list. Fix each miss and re-check until the list is clean:
-- [ ] Every data state renders, including empty, error with retry, and no permission.
-- [ ] Every interaction works from the keyboard, with visible focus and an accessible name.
+- [ ] Every data state renders, including empty, error with retry, and no permission, and every request has a timeout.
+- [ ] Every interaction works from the keyboard and without hover, with visible focus and an accessible name.
 - [ ] Contrast meets AA, and no state relies on color alone.
 - [ ] Only design tokens and existing components are used, and the layout holds at 320 px and 200% zoom.
 - [ ] Each reference file the task matched was read and applied.
