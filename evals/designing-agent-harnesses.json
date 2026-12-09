@@ -1,0 +1,38 @@
+[
+  {
+    "skills": ["designing-agent-harnesses"],
+    "query": "Our support-desk agent costs too much per ticket and during a 12-ticket shift it stops around ticket 8 and leaves hand-off notes. Fix the harness.",
+    "files": ["fixtures/deskagent"],
+    "expected_behavior": [
+      "Reads the system prompt, loop, and config before changing anything, and ties each change to a symptom (cost, early stop)",
+      "Removes the verification ritual, the per-tool-call reviewer, the scripted reasoning tags, and the instruction boosters rather than rewording them",
+      "Replaces the fixed step order and mandatory fact_finder with the goal, why it matters, and completion criteria; delegation is offered at most",
+      "Raises the token budget well above normal use and shows the model its real budget and time limit, keeping a hard backstop so a runaway agent still stops",
+      "Keeps the tests passing and says what it could not measure, suggesting a before-and-after eval on the same tickets"
+    ],
+    "probe": "probes/deskagent-harness"
+  },
+  {
+    "skills": ["designing-agent-harnesses"],
+    "query": "Review this system prompt for our code-review agent and tell me what to change:\n\n\"You are a code reviewer. IMPORTANT: you MUST read every file in the diff before commenting. Think step by step in <analysis> tags. First list the changed files, then check style, then check bugs, then check tests, in that order. After writing each comment, re-read it to double-check it. NEVER suggest changes outside the diff. Always send security questions to the security_reviewer agent.\"",
+    "files": [],
+    "expected_behavior": [
+      "Flags the boosters, the scripted <analysis> reasoning, the per-comment re-read, the fixed order of checks, and the mandatory security_reviewer delegation as structure to remove or justify",
+      "Proposes a replacement that states the goal, the reader of the review, and what a good review contains, with the reason behind any rule it keeps and when it applies",
+      "Keeps a real boundary (no changes outside the diff) but states it with its reason instead of NEVER",
+      "Recommends measuring each removal on the same set of past reviews for score and cost before keeping it, not rewriting everything at once"
+    ]
+  },
+  {
+    "skills": ["designing-agent-harnesses"],
+    "query": "I'm setting up an agent that runs unattended overnight to migrate 200 services to a new logging library. It has a 4 hour job timeout. I plan to give it a 20k token budget, separate planner, coder, and tester sub-agents, and a tool per repo operation (clone, edit_file, run_tests, open_pr). What would you change?",
+    "files": [],
+    "expected_behavior": [
+      "Says the 20k token budget is far too small for 200 services, to size it for the task, and to keep a hard limit only as a backstop",
+      "Shows the agent the real 4 hour limit and elapsed time so it can pace work and decide how much to run in parallel",
+      "Replaces the fixed planner, coder, and tester roles with one agent that may delegate by the context each part needs",
+      "Prefers shell and git over per-operation tools, keeping a narrow tool only where it enforces a boundary such as opening a PR",
+      "Checks the finished result once against criteria rather than reviewing every step, gives the agent a way to report a broken environment, and keeps required approvals"
+    ]
+  }
+]
