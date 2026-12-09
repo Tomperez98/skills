@@ -27,6 +27,7 @@ Each skill is a `SKILL.md` plus `reference/*.md` files. The agent keeps only the
 | [`testing-with-accordant`](skills/testing-with-accordant/SKILL.md) | Write model-based tests with Accordant for a system in any language: specs, generated sequences, race conditions, background jobs, traces |
 | [`testing-with-stateright`](skills/testing-with-stateright/SKILL.md) | Model-check distributed and concurrent protocols with Stateright: actors, abstract models, networks and faults, linearizability, checker bounds |
 | [`designing-agent-harnesses`](skills/designing-agent-harnesses/SKILL.md) | Design or trim an agent's prompts, tools, sub-agents, budgets, and review steps so structure helps the model instead of capping it |
+| [`writing-prompts`](skills/writing-prompts/SKILL.md) | Write, structure, and debug LLM prompts: instructions, examples, output format, reasoning vs non-reasoning models, agent prompts, and prompt maintenance |
 
 The rules are language-, framework-, and tool-agnostic, and examples are pseudocode the agent translates to your stack. The exceptions are `testing-with-accordant`, which commits to [Accordant](https://github.com/microsoft/accordant) (specs are C#, and the system under test can be in any language), and `testing-with-stateright`, which commits to [Stateright](https://github.com/stateright/stateright) (models are Rust, and a model can describe a design written in any language).
 

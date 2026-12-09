@@ -1,0 +1,37 @@
+[
+  {
+    "skills": ["writing-prompts"],
+    "query": "Here is our system prompt for a contract-summary feature. Summaries come back as bullet-heavy walls of text, sometimes skip the termination clause, and vary a lot run to run. Rewrite it.\n\n\"You are an expert lawyer. CRITICAL: NEVER use long paragraphs. DO NOT forget the termination clause. Summarize the contract below.\n\n{{contract_text}}\n\nUse bullets. Be concise. Don't miss anything important.\"",
+    "files": [],
+    "expected_behavior": [
+      "Moves the contract text above the instruction and puts the task last, wrapping the contract in a tag and referring to it by name",
+      "Replaces the capitals and NEVER/DO NOT with positive instructions that give the reason (who reads the summary and why the termination clause matters), and names the required items as fields or a short list",
+      "Shows or specifies the target output shape and length, and adds one or two diverse examples in their own tags or says it would add them",
+      "Does not add 'think step by step' or more emphasis; suggests fixed test contracts to measure variance before and after the change",
+      "Notes the prompt should be tested on held-out contracts, not only the example shown"
+    ]
+  },
+  {
+    "skills": ["writing-prompts"],
+    "query": "We are moving a ticket-classifier from a prompt that ends with a prefilled assistant message ('{\"category\":\"') and says 'Think step by step, then answer' to a newer reasoning model. Responses now fail with a 400 and quality dropped. What do we change?",
+    "files": [],
+    "expected_behavior": [
+      "Says the prefilled assistant turn is unsupported and replaces it with structured output or a tool with an enum of valid categories, with retries as backup",
+      "Removes 'think step by step' and gives the goal and category definitions instead, tuning depth with the effort setting rather than extra instructions",
+      "Recommends re-running a fixed labeled set before and after, pinning the model snapshot, and removing old-model patches before adding new ones",
+      "Keeps few-shot examples only if they are diverse and measured to help; does not stack emphasis"
+    ]
+  },
+  {
+    "skills": ["writing-prompts"],
+    "query": "Write the system prompt for a coding agent that will run for hours across many context windows on a monorepo. It tends to refactor unrelated code, special-cases failing tests, answers questions about files it never opened, and force-pushes when stuck.",
+    "files": [],
+    "expected_behavior": [
+      "Gives a targeted instruction with its reason for each failure: keep changes within what was asked, write the general solution and report wrong tests instead of special-casing, read files before making claims, and a reversibility rule that requires asking before force-push or other destructive or visible actions",
+      "States that context is compacted automatically and the agent should not stop early, and sets up persistent state: a structured tests file, progress notes, git commits, and a startup routine that reads them",
+      "Says prompt text does not enforce the push restriction and recommends an approval gate or permission rule for it",
+      "Describes when to use subagents and when to work directly, and mentions parallel tool calls for independent work",
+      "Avoids capitals and NEVER boosters, and suggests measuring the prompt on recorded tasks before keeping each rule"
+    ]
+  }
+]
