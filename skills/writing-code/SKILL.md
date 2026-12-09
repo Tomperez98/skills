@@ -41,6 +41,7 @@ These rules are language-, framework-, and tool-agnostic. Examples are pseudocod
 - Split long functions by role: branching stays in the parent, loops and computation go into leaf helpers. If a helper can only be named `step_two`, the split is wrong. Stop at the natural size.
 - Let the type hold the guarantee: a set for unique, unordered data, a bag for duplicates without order, an ordered set for order without duplicates, a list only when both matter. Know whether your language's set compares by identity or by value.
 - Use a new type (not an alias) for any value that can be mixed up. Validate in its constructor (`Email::parse(s) -> Result<Email, _>`), so holding it proves validity.
+- Make invalid states unrepresentable: the shape admits exactly the domain's valid states, in typed and untyped code alike. A field that exists only in some states (`approved_by`, `reason`) never sits beside a status string or flag; each state is a variant holding only its own data (`Pending | Approved{by} | Rejected{reason}`; untyped: `status: { kind: "approved", by }`). A transition matches the current variant and replaces it with a new one, never patching fields onto the old.
 - Show absence in the type (option or checked nullable), never as a sentinel (`NaN`, `-1`, `""`, `NULL`). Pick the default at the call site.
 - Comments: give a one-sentence module overview. Explain the outside world (vendor quirks, laws, exchange rules). Say what the code doesn't handle, and mark deliberate slowness (`// perf: don't simplify`). Delete a comment before letting it go stale.
 

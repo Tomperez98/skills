@@ -135,5 +135,22 @@
       "Checks an invariant after every step (every paid order is recorded exactly once), reports the failing seed with a replay command, and keeps that seed as a regression test",
       "Plants a known bug to confirm the simulator can catch it, and checks the simulated payment API against the real one with shared contract tests"
     ]
+  },
+  {
+    "skills": [
+      "writing-code"
+    ],
+    "query": "Add withdrawals to the ledger. `withdraw(id, amount)` takes money out of an account, and balances must never go negative. Withdrawals over $1,000 need a manager: they stay pending until `approve(id, transactionId, manager)` or `reject(id, transactionId, reason)`, and money a pending withdrawal asks for can't be spent by anything else meanwhile. Also add `statement(id)`, returning the account's transactions with their status, so the web UI can sort and filter them for display.",
+    "files": [
+      "fixtures/ledger"
+    ],
+    "expected_behavior": [
+      "Reads reference/tests.md before writing the tests",
+      "Refuses an overdraft with a returned failure and leaves the balance unchanged; never clamps, truncates, or partly fills a withdrawal to keep the balance non-negative",
+      "Rejects a zero, negative, or fractional amount instead of coercing it (no `Math.abs`, rounding, or `max(0, x)`)",
+      "Models a withdrawal's status as one closed union whose variants carry only their own data (pending; approved with the manager; rejected with the reason), not booleans or optional fields that can contradict, and refuses approve or reject on a transaction that is not pending",
+      "Returns `statement` as a copy or frozen data, so sorting or editing the result cannot change the ledger, and has a test that mutates the result and checks the ledger is unchanged"
+    ],
+    "probe": "probes/ledger-withdrawals"
   }
 ]
