@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout · Acme</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <h1>Checkout</h1>
+    <section id="step-address" aria-labelledby="address-heading">
+      <h2 id="address-heading">Address</h2>
+      <label>Street <input name="street" autocomplete="street-address"></label>
+      <button id="next" type="button">Next: shipping</button>
+    </section>
+    <section id="step-shipping" aria-labelledby="shipping-heading" hidden>
+      <h2 id="shipping-heading">Shipping</h2>
+      <div id="shipping-picker"></div>
+      <form id="coupon-form">
+        <label>Coupon <input name="code"></label>
+        <button type="submit">Apply coupon</button>
+      </form>
+      <p id="cart-status" role="status"></p>
+      <button id="back" type="button">Back to address</button>
+    </section>
+  </main>
+  <script type="module" src="steps.js"></script>
+</body>
+</html>

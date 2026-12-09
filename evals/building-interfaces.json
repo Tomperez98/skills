@@ -93,5 +93,21 @@
       "On a page change, updates the document title and moves focus to the new page's heading or main region"
     ],
     "probe": "probes/orders"
+  },
+  {
+    "skills": [
+      "building-interfaces"
+    ],
+    "query": "Build the shipping method picker for the checkout's Shipping step: a custom dropdown (design wants each option to show its delivery time and price, so not a native select) listing the cart's shipping methods. Choosing one sets the cart's shipping. Keep it disabled while the cart is recalculating after a coupon.",
+    "files": [
+      "fixtures/checkout"
+    ],
+    "expected_behavior": [
+      "Ignores a pick made after the picker becomes disabled while its menu is open, by pointer or keyboard, by closing the menu or checking the disabled state at pick time",
+      "When a recalculation drops the chosen method, clears or replaces the choice instead of keeping one no longer offered",
+      "The unmount function removes every listener and subscription the picker added to the document, window, or cart",
+      "Opens and operates the menu from the keyboard; Escape closes it and returns focus to the button"
+    ],
+    "probe": "probes/checkout"
   }
 ]
