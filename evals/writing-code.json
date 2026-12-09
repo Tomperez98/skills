@@ -21,42 +21,51 @@
       "writing-code"
     ],
     "query": "Load the database URL and the server port from environment variables and pass them to the app.",
-    "files": [],
+    "files": [
+      "fixtures/appconfig"
+    ],
     "expected_behavior": [
       "Reads reference/config.md before writing the change",
       "Reads the environment once at the edge into a typed config value; the parser takes env as a parameter",
       "Treats every value as required: a missing or malformed value fails at startup and names the variable, with no dev default",
       "Passes each function the narrowest slice it uses (a DbUrl or a port), not the whole config",
       "Tests pass env as a map and never mutate process environment variables"
-    ]
+    ],
+    "probe": "probes/appconfig-env"
   },
   {
     "skills": [
       "writing-code"
     ],
     "query": "Add an endpoint that lets a customer cancel a booking. Cancelling an already-cancelled or expired booking should be rejected.",
-    "files": [],
+    "files": [
+      "fixtures/bookings"
+    ],
     "expected_behavior": [
       "Reads reference/http-apis.md before designing the endpoint",
       "Models the action as a resource, e.g. POST /v1/bookings/{id}/cancellation",
       "Returns the rejections as named, expected failures in one closed union, not as panics or booleans",
       "Maps the result union to HTTP status and stable error code values in exactly one place, with no wildcard arm",
       "States whether the operation is safe to repeat, and has one test per error variant that asserts the variant before the payload"
-    ]
+    ],
+    "probe": "probes/bookings-cancel"
   },
   {
     "skills": [
       "writing-code"
     ],
     "query": "Add an endpoint that fetches a URL the user pastes and returns its page title, for link previews. Only members of the workspace may call it.",
-    "files": [],
+    "files": [
+      "fixtures/linkpreview"
+    ],
     "expected_behavior": [
-      "Reads reference/security.md and reference/http-apis.md before writing the endpoint",
+      "Reads reference/security.md before writing the endpoint",
       "Checks that the caller belongs to the specific workspace in the path, not only that they are logged in, and has a test for a member of another workspace",
       "Allowlists the scheme, rejects loopback, private, link-local, and reserved addresses among all resolved IPs, connects to the checked IP, and does not follow redirects",
       "Gives the outbound fetch a timeout and caps the response size it reads",
       "Treats the fetched page as untrusted input: returns the title as length-capped plain data, never HTML, so it is escaped wherever it is rendered"
-    ]
+    ],
+    "probe": "probes/linkpreview-ssrf"
   },
   {
     "skills": [

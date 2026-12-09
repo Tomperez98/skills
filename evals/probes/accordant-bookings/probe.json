@@ -1,0 +1,4 @@
+{
+  "command": ["node", ".probe/probe.mjs"],
+  "timeoutSec": 600
+}

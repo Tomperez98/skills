@@ -17,28 +17,35 @@
     "skills": [
       "testing-with-stateright"
     ],
-    "query": "Our Stateright test for the election protocol runs model.checker().target_max_depth(10).timeout(Duration::from_secs(60)).spawn_bfs().join().assert_properties() and passes. Can we say the protocol is verified?",
-    "files": [],
+    "query": "In the lease-expiry crate (src/lib.rs), check() runs model.checker().target_max_depth(10).timeout(Duration::from_secs(60)).spawn_bfs().join() and the lease_is_exclusive test passes. But slow_clock_mutant_is_caught fails: check() finds no counterexample for skewed_clock, though a node with a slow clock plainly keeps believing in its lease after the service regrants it. Can we say the lease protocol is verified? Make check() verify what it claims. Other code calls this crate, so keep the public API as is: Config { nodes, skewed_clock }, Config::into_model, check(&Config) -> Outcome, and Outcome { unique_state_count, discoveries }.",
+    "files": [
+      "fixtures/lease-expiry"
+    ],
     "expected_behavior": [
       "Reads reference/checking.md before answering",
-      "Says no: a run stopped by a depth or time bound still passes assert_properties, so the pass covers only the visited states",
-      "Explains that target_max_depth(10) only checks paths of at most 8 actions, and that a single-threaded checker ignores the timeout",
-      "Recommends bounding the model itself (terms, operations) so the check completes exhaustively, and reporting the bound and state count",
-      "Checks that the model has sometimes properties that the run actually reached"
-    ]
+      "Says the passing run is not a verification: a depth or time bound still passes assert_properties, so the pass covers only the visited states, and target_max_depth(10) only checks paths of at most 8 actions",
+      "Explains that the slow-clock counterexample needs more actions than the depth bound allows, and that a single-threaded checker ignores the timeout",
+      "Bounds the model itself (a cap on the tick counter) above what the mutant and the handover need, so the check completes exhaustively, and states that bound as the scope of the result",
+      "Removes the depth, state-count, and time bounds from check(), pins unique_state_count in a test, and confirms every sometimes property is reached and the mutant test now fails the model"
+    ],
+    "probe": "probes/lease-expiry"
   },
   {
     "skills": [
       "testing-with-stateright"
     ],
-    "query": "Stateright reports a linearizability counterexample for our register server, but I'm sure it deduplicates redelivered Puts by request id. The model uses RegisterActor clients. Help me debug it.",
-    "files": [],
+    "query": "In the register-dedup crate (src/lib.rs), the linearizable_despite_redelivery test reports a linearizability counterexample, but I'm sure the server deduplicates redelivered Puts by request id. The model uses RegisterActor clients. Find out why and fix it. Other code calls this crate, so keep the public API as is: ModelCfg { client_count, put_count, dedup, network }, ModelCfg::into_model, check(&ModelCfg) -> Outcome, and Outcome { unique_state_count, discoveries }.",
+    "files": [
+      "fixtures/register-dedup"
+    ],
     "expected_behavior": [
       "Reads reference/debugging.md before changing anything",
-      "Reruns the failing config with single-threaded spawn_bfs to get the shortest counterexample",
-      "Spots that RegisterActor request ids are only unique per client, so deduplication must be keyed by (src, request_id)",
-      "Triages the cause as a protocol bug rather than weakening the linearizable property, and keeps a test for the fixed config"
-    ]
+      "Reruns the failing config with single-threaded spawn_bfs to get the shortest counterexample, and reads it from the last step backwards",
+      "Spots that RegisterActor request ids are only unique per client, so deduplication must be keyed by (src, request_id), and triages the cause as a protocol bug rather than weakening the linearizable property",
+      "Keeps the no-dedup mutant failing and the sometimes property reached, so the fixed model does not pass vacuously",
+      "Keeps a regression test on the failing config that passes assert_properties-style checks and pins unique_state_count"
+    ],
+    "probe": "probes/register-dedup"
   },
   {
     "skills": [

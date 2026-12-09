@@ -22,27 +22,39 @@
     "skills": [
       "testing-with-accordant"
     ],
-    "query": "Our booking service sometimes double-books a slot under load. Use our Accordant spec to reproduce it.",
-    "files": [],
+    "query": "Our booking calendar sometimes double-books a slot when two customers book at the same moment. BookingService is in src/Bookings/BookingService.cs and its doc comments are the contract. Its NUnit tests are in tests/Bookings.Tests, which already references Microsoft.Accordant. Use Accordant to reproduce the double-booking, then fix BookingService so dotnet test passes. Keep its public API and file location unchanged, and report the failing case.",
+    "files": [
+      "fixtures/accordant-bookings"
+    ],
     "expected_behavior": [
       "Reads reference/concurrency.md before writing the test",
-      "Generates concurrent tests with GenerateConcurrentTests and sets MaxConcurrencyLevel deliberately",
-      "Explains a failure as a result no sequential ordering of the operations can explain (not linearizable)",
-      "Uses BindAsync for the bindings instead of the .Result pattern in the upstream examples"
-    ]
+      "Adds an ordinary sequential spec (a [State] class and operations with error guards first, SameState for reads, ThenState for mutations) in tests/Bookings.Tests, with BeforeEachAsync calling Clear(), and keeps Microsoft.Accordant pinned at 0.1.6",
+      "Builds an InputSet in which two customers book the same slot and creates that slot first, and generates concurrent tests with GenerateConcurrentTests, setting MaxConcurrencyLevel deliberately (2 or 3)",
+      "Uses BindAsync for the bindings instead of the .Result pattern in the upstream examples",
+      "Gets the sequential tests passing before relying on the concurrent ones",
+      "Explains the failure as a result no sequential ordering of the operations can explain (not linearizable): both bookings returned Ok",
+      "Fixes the check-then-write race inside BookingService.cs (check and write under one lock) without changing its public API, and reports the failing concurrent case"
+    ],
+    "probe": "probes/accordant-bookings"
   },
   {
     "skills": [
       "testing-with-accordant"
     ],
-    "query": "CreateJob returns Pending and a worker finishes the job later as Completed or Failed. Model this in the Accordant spec.",
-    "files": [],
+    "query": "JobService in src/Jobs/JobService.cs is an in-memory queue: CreateJobAsync returns Pending and a background worker finishes the job later as Completed or Failed; its doc comments are the contract. Its NUnit tests are in tests/Jobs.Tests, which already references Microsoft.Accordant. Add Accordant model-based tests for CreateJobAsync and GetJobAsync, including the background work, so dotnet test passes.",
+    "files": [
+      "fixtures/accordant-jobs"
+    ],
     "expected_behavior": [
       "Reads reference/async-operations.md before changing the spec",
-      "Uses .Triggers with AsyncOperation.Create, an isTerminal predicate, and one transition per possible outcome (Completed and Failed)",
-      "Configures PollingSetup with explicit WaitTimeInMs and MaxRetryCount sized to the job's real duration",
-      "Any hand-written poll loop is bounded, checks every spec.Allows result, and carries the returned StateProfile forward"
-    ]
+      "Uses .Triggers with AsyncOperation.Create, an isTerminal predicate on the job's status, and one transition per possible outcome (Completed and Failed), not just the success outcome",
+      "Configures polling on CreateJob (PollingSetup or ConfigurePolling) with explicit WaitTimeInMs and MaxRetryCount sized to the job's real duration (about 200 ms), with a derivation that gives GetJob the id",
+      "Any hand-written poll loop is bounded, checks every spec.Allows result, and carries the returned StateProfile forward",
+      "Writes GetJob so an observed status narrows the tracked states, with error guards (BadRequest, Conflict, NotFound) first and an explanation on every Expect.That",
+      "Resets with Clear() in BeforeEachAsync, binds with BindAsync, and keeps Microsoft.Accordant pinned at 0.1.6",
+      "Does not assume which outcome a job gets from the reference worker's behavior"
+    ],
+    "probe": "probes/accordant-jobs"
   },
   {
     "skills": [

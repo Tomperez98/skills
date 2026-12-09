@@ -1,0 +1,40 @@
+// Contract check for BookingService, run by the probe against the agent's final code.
+using Bookings;
+
+var failures = new List<string>();
+
+void Expect(string label, BookingResult r, BookingStatus status, Slot? slot = null)
+{
+    if (r.Status != status || (slot is not null && r.Slot != slot))
+    {
+        failures.Add($"{label}: expected {status} {slot}, got {r.Status} {r.Slot}");
+    }
+}
+
+var s = new BookingService();
+Expect("create 9am", await s.CreateSlotAsync("9am"), BookingStatus.Created, new Slot("9am", null));
+Expect("create 9am again", await s.CreateSlotAsync("9am"), BookingStatus.Conflict);
+Expect("book unknown", await s.BookSlotAsync("noon", "alice"), BookingStatus.NotFound);
+Expect("book blank customer", await s.BookSlotAsync("9am", " "), BookingStatus.BadRequest);
+Expect("book 9am", await s.BookSlotAsync("9am", "alice"), BookingStatus.Ok, new Slot("9am", "alice"));
+Expect("rebook 9am", await s.BookSlotAsync("9am", "bob"), BookingStatus.Conflict);
+Expect("get 9am", await s.GetSlotAsync("9am"), BookingStatus.Ok, new Slot("9am", "alice"));
+
+// Concurrent bookings of one slot: exactly one winner, and the slot shows that winner.
+for (var i = 0; i < 40; i++)
+{
+    var id = $"slot{i}";
+    await s.CreateSlotAsync(id);
+    var results = await Task.WhenAll(s.BookSlotAsync(id, "alice"), s.BookSlotAsync(id, "bob"), s.BookSlotAsync(id, "carol"));
+    var wins = results.Where(r => r.Status == BookingStatus.Ok).ToList();
+    var conflicts = results.Count(r => r.Status == BookingStatus.Conflict);
+    var read = await s.GetSlotAsync(id);
+    if (wins.Count != 1 || conflicts != 2 || read.Slot != wins[0].Slot)
+    {
+        failures.Add($"{id}: {wins.Count} Ok and {conflicts} Conflict from 3 concurrent bookings; slot is {read.Slot}");
+        break;
+    }
+}
+
+Console.WriteLine(failures.Count == 0 ? "CONTRACT OK" : "CONTRACT FAIL: " + string.Join("; ", failures));
+return failures.Count == 0 ? 0 : 1;
