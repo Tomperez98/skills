@@ -7,6 +7,7 @@
 - [Simulation](#simulation)
 - [Running checks as tests](#running-checks-as-tests)
 - [When the state space explodes](#when-the-state-space-explodes)
+- [Memory](#memory)
 
 ## Choosing a checker
 Build with `model.checker()`, configure, then spawn. Every `spawn_*` runs on background threads and returns at once; call `.join()` before asserting.
@@ -59,3 +60,18 @@ Growth is multiplicative. In the starter register on a duplicating network: two 
 6. Add symmetry reduction on DFS for interchangeable entities.
 7. Add threads.
 8. Only then use simulation or a depth bound for the larger configuration, and report it as sampling.
+
+## Memory
+The checker keeps every visited state in a hash set and clones state on each transition. Peak RSS is roughly visited states × average state size, plus the frontier and each worker's stack; BFS keeps a larger frontier than DFS. A memory spike means the model is enumerating more state than intended, not that the machine is too small. Measure peak memory first, then shrink the state or the bounds.
+
+- Measure before tuning: `/usr/bin/time -l cargo test --release -p <crate>` on macOS or `/usr/bin/time -v ...` on Linux. Record the peak RSS (`maximum resident set size`) with the config and `unique_state_count()`.
+- Stop a run whose RSS keeps growing. Do not retry with more RAM, and do not treat an OOM-killed run as a pass or an exhaustive check.
+- A hard address-space cap (`ulimit -v`, a cgroup, or a container memory limit) is a safety net, not a model bound. Set one only so a runaway check cannot take down the machine; if it fires, the run is incomplete — shrink the state or bounds and rerun. Never report the killed run as a pass.
+- Shrink state before shrinking the checker: keep ids and summaries, not transcripts, blobs, or full messages; use `BTreeSet`/`HashableHashSet` for set-valued fields; remove timestamps, counters, logs, and other data that only orders events.
+- Call `state.to_mut()` only on a real change. An unconditional `to_mut()` clones every visited state.
+- Bound every growing collection and counter in `ModelCfg` (clients, operations per client, retries, max term, `max_now`). If the bound is not visible in the report, it is not a bound.
+- Prefer `spawn_dfs()` under memory pressure; `spawn_bfs()` holds a larger frontier. Add `.symmetry()` only on DFS and only with a correct `Representative`.
+- Do not use `.timeout()` as a memory guard: single-threaded BFS and DFS ignore it and run until memory runs out.
+- Cap build and test parallelism when memory is tight: `CARGO_BUILD_JOBS=1` and `cargo test --release -j 1`. `-j 1` only limits the build, so also run the test harness serially with `-- --test-threads=1`. Do not run two model checks, or a model check plus a database or full test suite, at the same time.
+- Use two numbers to pick the lever: peak RSS / `unique_state_count()` is bytes per state (large → shrink state); a large state count means the bounds or model are too wide.
+- Grow one bound at a time and record peak RSS at each step. Larger configs are release-only; a run stopped by timeout, state target, or depth target is a sample, not an exhaustive pass.

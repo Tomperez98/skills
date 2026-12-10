@@ -87,6 +87,7 @@ impl Model for SpinLock {
 
 ## Bounding the space
 - Bound growth in the model's parameters first: a number of operations per thread, a maximum term, a small value domain (`'A'..='C'`, not `u32`).
+- State size multiplies peak memory: every visited state is stored and hashed. Keep payloads (messages, transcripts, blobs) out of state; store ids or summaries instead. See [checking.md#memory](checking.md#memory).
 - `within_boundary(&self, state) -> bool` drops states outside the region to check: they are never evaluated or expanded, and a state whose successors are all outside counts as terminal for `eventually`. Use it for an unbounded counter, such as a term that grows with each election.
 - Report the boundary as part of what was checked: "every interleaving with terms up to 3", not "the election is safe".
 

@@ -18,6 +18,7 @@ Stateright is the default for exhaustive model checking of a protocol between no
 - State holds only what changes which behaviors are possible. Delays, metrics, log text, and timestamps that only order events stay out: they add states without adding behaviors.
 - Use canonical, hashable collections: `BTreeMap`/`BTreeSet`, or `stateright::util::HashableHashMap`/`HashableHashSet`. Never a `Vec` used as a set, never `std::collections::HashMap` (it has no `Hash`). Two states that mean the same thing must hash the same, or the checker explores both.
 - Bound everything that grows (clients, operations per client, terms, ballots, retries) in the model's config, so the bound is visible and reported. Checker targets are a fallback (caveats below).
+- Bound memory, not only time. The checker keeps every visited state, so peak RSS grows with states × state size. Keep large payloads out of state (ids and summaries, not transcripts or blobs), measure peak RSS on the smallest config, and read [reference/checking.md](reference/checking.md#memory) before growing bounds.
 - Start with the smallest config that can show the bug class (one server and two clients, or two replicas and two clients, one operation each). Get it green, then grow. Some anomalies need three concurrent clients or two operations per client.
 - Model the network as weak as the deployed one allows. A stronger assumption needs a mechanism that enforces it in production. Read [reference/network-and-faults.md](reference/network-and-faults.md).
 - Every input and output goes through the actor API: messages, timers, `choose_random`, `save`. A handler that reads a clock, socket, file, environment, or random generator directly is invisible to the checker; make effects request and result messages handled by an adapter.
@@ -51,9 +52,9 @@ Copy this checklist and follow it in order:
 2. Add the crate with `cargo add stateright` and keep the resolved version. It is pre-1.0, and minor releases change the `Actor` trait. Run checks as tests in a release build (`cargo test --release`). Debug builds are many times slower.
 3. Write messages, state, and handlers (or `Model`). Put every size knob in one config struct with an `into_model()` builder, so tests and Explorer build the same model.
 4. Set the network explicitly. Add the `always` properties, a `sometimes` for each outcome, and the history recorders if a consistency model applies.
-5. Check the smallest config with `spawn_dfs().join()`, call `assert_properties()`, and pin `unique_state_count()` in the test. On failure, read [reference/debugging.md](reference/debugging.md), fix the protocol, model, or property, and re-run until green. A real protocol bug goes to the user with the counterexample path.
+5. Check the smallest config with `spawn_dfs().join()`, call `assert_properties()`, and pin `unique_state_count()` in the test. Measure peak RSS on this run (`/usr/bin/time -l` on macOS, `/usr/bin/time -v` on Linux) and record it with the state count; see [reference/checking.md](reference/checking.md#memory). On failure, read [reference/debugging.md](reference/debugging.md), fix the protocol, model, or property, and re-run until green. A real protocol bug goes to the user with the counterexample path.
 6. Break the protocol on purpose (skip a quorum check, drop deduplication) behind a config flag, and keep a test asserting the checker finds the counterexample.
-7. Grow the bounds one at a time. When a run gets slow or never ends, read [reference/checking.md](reference/checking.md). Larger configs become release-only tests (`#[cfg_attr(debug_assertions, ignore)]`).
+7. Grow the bounds one at a time. Watch peak RSS as you grow; stop and shrink state if it climbs faster than the state count. When a run gets slow or never ends, read [reference/checking.md](reference/checking.md). Larger configs become release-only tests (`#[cfg_attr(debug_assertions, ignore)]`).
 8. For actors that ship, add a network test: run the real binary on loopback behind a fault-injecting proxy, and judge the recorded history with the same tester. Read [reference/testing-on-a-network.md](reference/testing-on-a-network.md).
 9. Report what was checked: config, network, faults, bound, state count, and what the network test sampled.
 
@@ -65,7 +66,7 @@ Read the whole file before starting that part of the task:
 - Writing a `Model` by hand, thread interleavings, abstract designs, `within_boundary`, symmetry reduction (`.symmetry()`, `Representative`, `RewritePlan`, a state count symmetry doesn't shrink) → [reference/abstract-models.md](reference/abstract-models.md)
 - Choosing ordered, duplicating, or lossy networks, crashes, the ordered reliable link, matching assumptions to production → [reference/network-and-faults.md](reference/network-and-faults.md)
 - Writing `always`/`sometimes`/`eventually`, history, `LinearizabilityTester`, custom `SequentialSpec`, CRDT convergence → [reference/properties.md](reference/properties.md)
-- Choosing BFS, DFS, or simulation, bounds, threads, timeouts, CI tiers, state explosion → [reference/checking.md](reference/checking.md)
+- Choosing BFS, DFS, or simulation, bounds, threads, timeouts, CI tiers, state explosion, peak memory → [reference/checking.md](reference/checking.md)
 - Reading a counterexample, Explorer, regression tests from discoveries, a model that passes too easily → [reference/debugging.md](reference/debugging.md)
 - Testing the real actors over sockets: fault-injecting proxies, recording histories, codec round-trips, replaying a model counterexample → [reference/testing-on-a-network.md](reference/testing-on-a-network.md)
 - Linking a model to a system it doesn't run (another language, an existing codebase), trace checking, model-generated tests → [reference/existing-systems.md](reference/existing-systems.md)
@@ -82,6 +83,7 @@ Review the diff against this list. Fix each miss and re-check until the list is 
 - [ ] A mutant test shows each safety property can fail.
 - [ ] The smallest config checks exhaustively with a pinned `unique_state_count`. Larger configs are release-only.
 - [ ] No pass is reported as "verified" when it came from a timeout, state target, or depth target, and the report names the bound.
+- [ ] Peak RSS is measured and reported with the config and state count; no run was killed by OOM.
 - [ ] Symmetry runs on DFS, and timeouts run with two or more threads.
 - [ ] Shipping actors have a network test that injects the modeled faults, and the mutant fails it too. Every wait in it is bounded.
 - [ ] Each reference file the task matched was read and applied.
