@@ -1,6 +1,6 @@
 ---
 name: shipping-changes
-description: Applies rules for commits and pull requests, CI pipelines, compatibility and breaking-change checks, versioning, releases, publishing to package registries, deploys, feature flags, schema migrations, multi-service rollout, alerting, and monitoring main. Use when writing a commit message, splitting work into commits, opening a PR, setting up or changing CI workflows, pinning tools or actions, detecting breaking changes, bumping a version, cutting or tagging a release, publishing packages, handling release credentials, deploying a service, adding a feature flag, planning a canary or rollback, renaming or dropping a column, backfilling data, removing or deprecating code, setting up alerts, or planning a deploy order across services.
+description: Applies rules for commits and pull requests, CI pipelines, compatibility and breaking-change checks, versioning, releases, publishing to package registries, deploys, feature flags, schema migrations, multi-service rollout, alerting, and monitoring main. Use when writing a commit message, splitting work into commits, opening a PR, optimizing slow or expensive CI, caching or sharding CI jobs, choosing CI runners, setting up or changing CI workflows, pinning tools or actions, detecting breaking changes, bumping a version, cutting or tagging a release, publishing packages, handling release credentials, deploying a service, adding a feature flag, planning a canary or rollback, renaming or dropping a column, backfilling data, removing or deprecating code, setting up alerts, or planning a deploy order across services.
 ---
 
 # Shipping changes
@@ -19,7 +19,7 @@ Tool-agnostic rules; examples are pseudocode, so translate them to the project's
 ## Load when the task matches
 Read the whole file before starting that part of the task:
 - Writing a commit message, splitting commits, branches, PR size and description → [reference/commits-and-prs.md](reference/commits-and-prs.md)
-- CI config, test tiers, pinning toolchains or actions, job permissions, flaky tests → [reference/ci.md](reference/ci.md)
+- CI config, slow or expensive CI, caching, sharding, runner choice, test tiers, pinning toolchains or actions, job permissions, flaky tests → [reference/ci.md](reference/ci.md)
 - Changing a released API, parameter, or schema (renaming, removing, deprecating), breaking-change detection, executable specs → [reference/compatibility.md](reference/compatibility.md)
 - PR labels by contract impact, spec owners, verdict jobs → [reference/review-routing.md](reference/review-routing.md)
 - Post-merge suites, performance trends, scheduled validation, failure tracking, alerts and paging → [reference/watching-main.md](reference/watching-main.md)
