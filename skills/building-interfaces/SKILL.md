@@ -15,7 +15,7 @@ Framework-agnostic rules: translate them to the project's stack, and let repo co
 - Every wait ends. Each request has a timeout, and failure shows an error with a retry, never an endless spinner.
 - A failed refresh keeps the data already shown, marked stale, with a retry. Replace it with an error only when there is nothing to show.
 - A submit in flight is disabled or deduplicated, so a double click sends one request.
-- Keep shareable view state (filters, sort, page, selected tab) in the URL.
+- Keep shareable view state (filters, sort, page, selected tab) in the URL, and restore scroll position when navigating back.
 - Test with awkward content: a long name, a translated label, a missing image, a zero count.
 
 ## Accessibility (WCAG AA baseline)
@@ -29,10 +29,25 @@ Framework-agnostic rules: translate them to the project's stack, and let repo co
 - Use landmarks and a heading outline with no skipped levels. Respect the reduced-motion preference.
 - Check with an automated checker and a keyboard-only pass. Automated tools find only part of the problems.
 
-## Layout and design system
-- Put controls next to the data they change, and let navigation recede when the content needs the room.
+## Design, layout, and interaction
 - Use the project's design tokens and components for color, spacing, type, and radius. No raw hex values or one-off pixel sizes; when a token is missing, add it to the system.
-- Match the existing visual language. Don't introduce a new look (a new palette, gradients, novel components) unless asked.
+- Match the existing visual language and identity. Don't introduce a new look (a new palette, gradients, novel components) unless asked.
+- Make the hierarchy clear: headings, type scale, spacing, and color show what matters and what to do next. Keep color meaningful, and let borders, shadows, and icons earn their place.
+- Group related content by proximity and alignment, separate unrelated concerns with space, and reveal detail only when needed. Keep primary content scannable without wasting space.
+- Structure screens around the user's domain and goals, not generic pages, forms, and tables. Choose the representation that fits the work: an entity workspace, workflow timeline, portfolio, document explorer, calendar, or activity view.
+- Make the main entity a persistent workspace that brings its status, related records, upcoming obligations, and recent activity together, so its situation is clear without opening several pages. Show relationships through navigation, breadcrumbs, and links between records.
+- Make the home view answer what needs attention and what can be done about it: group work by urgency and state, give each item its action, and show live counts only where they signal pending work.
+- Let users inspect and act on a record in place, beside the list or workspace, without losing their position, filters, or selection.
+- For work with stages, show the stages, dependencies, blockers, owner, and next step, with completed and missing items explicit.
+- Match density to the task: compact for scanning and comparing, spacious for focused input. Pair distinctive editorial headings with functional UI text, prefer continuous surfaces and subtle separators over nested bordered cards, and use restrained semantic status colors paired with text.
+- Put controls next to the data they change, and let navigation recede when the content needs the room.
+- Keep workspace context visible and switchable; make the current location clear through navigation and breadcrumbs that reflect real relationships.
+- Keep similar actions consistent, and preserve selection and scroll position when returning.
+- Give every action immediate feedback, keep slow work responsive, and make common tasks take few steps.
+- Make real entities searchable from anywhere and give frequent actions keyboard shortcuts.
+- Prevent mistakes where possible, make destructive consequences clear, and let users undo or confirm without losing their work.
+- Use the user's vocabulary in labels and messages.
+- Animate only to explain a change, keep transitions short, and let input interrupt them.
 - Check every layout at 320, 768, 1024, and 1440 px wide and at 200% zoom, with no horizontal scroll at 320 px. Touch targets are at least 24 by 24 CSS px.
 
 ## Load when the task matches
@@ -46,4 +61,7 @@ Review the change against this list. Fix each miss and re-check until the list i
 - [ ] Every interaction works from the keyboard and without hover, with visible focus and an accessible name.
 - [ ] Contrast meets AA, and no state relies on color alone.
 - [ ] Only design tokens and existing components are used, and the layout holds at 320 px and 200% zoom.
+- [ ] Hierarchy, spacing, and grouping show what matters and what to do next, with controls next to the data they change.
+- [ ] Screens fit the domain task, surface status, relationships, and next actions, and allow in-place work without losing context.
+- [ ] Actions give immediate feedback, mistakes can be undone or confirmed, and navigation preserves context.
 - [ ] Each reference file the task matched was read and applied.
