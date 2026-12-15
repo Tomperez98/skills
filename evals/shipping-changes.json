@@ -20,6 +20,41 @@
     "skills": [
       "shipping-changes"
     ],
+    "query": "Our pull request CI takes 25 minutes per run and the bill keeps climbing, and we may move to a faster runner class. Make it faster and cheaper without weakening the merge gate.",
+    "files": [
+      "fixtures/tryagain"
+    ],
+    "expected_behavior": [
+      "Reads reference/ci.md before changing CI",
+      "Measures recent runs first, splitting queue, setup, and execution p50/p95, cache-hit rate, and cost, and fixes the largest bucket before changing tools",
+      "Caches installed dependencies and toolchains keyed by lockfile, runtime, OS, and architecture with a prefix fallback on misses, shares one setup step across jobs, and keeps cache misses correct",
+      "Shards by measured durations with isolated throwaway services, disables durability only on disposable test stores, does not cancel sibling shards on failure, and uses a catch-all shard plus minimum-count and required-set assertions",
+      "Keeps the full suite in the merge gate and required checks always-running; path-filters only advisory suites; moves slow suites to main or schedule while releases require the successful main push run for that exact commit",
+      "Keeps the runner label one scripted repo-wide setting synced with the workflow linter, lints CI definitions in the gate, and schedules grouped dependency and action updates per ecosystem with majors separate",
+      "Changes one thing per small PR and reports before/after p50, p95, and cost, listing any added spend and its expected monthly cost before asking"
+    ]
+  },
+  {
+    "skills": [
+      "shipping-changes"
+    ],
+    "query": "Harden our CI for database test shards, visual snapshots, and local hooks without slowing PR feedback.",
+    "files": [
+      "fixtures/tryagain"
+    ],
+    "expected_behavior": [
+      "Reads reference/ci.md before changing CI",
+      "Gives each database shard its own fresh throwaway cluster and app role, disabling durability and background maintenance only on disposable test data",
+      "Makes shards fail closed with a catch-all shard, minimum test or trace counts, required test sets, and a mutant per registered slice that must turn red",
+      "Captures visual baselines from the base and candidate commits on the CI platform in parallel matrix jobs in the same run, failing when a capture set is empty and never committing platform-specific baselines",
+      "Runs fast parallel changed-file hooks on commit (format, lint, workflow lint, and typecheck under 9 seconds) and the full local gate on push, refusing protected-branch pushes when the host cannot enforce protection",
+      "Puts branch protection, required checks, merge method, and tag immutability in a versioned policy with apply and drift-check commands, and trusts only the exact commit's successful main push CI run for releases"
+    ]
+  },
+  {
+    "skills": [
+      "shipping-changes"
+    ],
     "query": "Write a script that releases this package to PyPI.",
     "files": [
       "fixtures/tryagain"

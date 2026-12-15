@@ -23,7 +23,7 @@ Each skill is a `SKILL.md` plus `reference/*.md` files. The agent keeps only the
 | [`writing-code`](skills/writing-code/SKILL.md) | Write, change, or review code: errors vs. panics, contracts, config, tests, dependencies, HTTP APIs |
 | [`writing-docs`](skills/writing-docs/SKILL.md) | Write READMEs, API references, tutorials, changelogs, landing pages, launch posts |
 | [`building-interfaces`](skills/building-interfaces/SKILL.md) | Build or change UI: states, accessibility, keyboard and focus, forms, responsive layout, front-end performance |
-| [`shipping-changes`](skills/shipping-changes/SKILL.md) | Set up CI, check compatibility, cut releases, publish packages, roll out across services, watch main |
+| [`shipping-changes`](skills/shipping-changes/SKILL.md) | Set up or optimize CI, check compatibility, cut releases, publish packages, roll out across services, watch main |
 | [`testing-with-accordant`](skills/testing-with-accordant/SKILL.md) | Write model-based tests with Accordant for a system in any language: specs, generated sequences, race conditions, background jobs, traces |
 | [`testing-with-stateright`](skills/testing-with-stateright/SKILL.md) | Model-check distributed and concurrent protocols with Stateright: actors, abstract models, networks and faults, linearizability, checker bounds |
 | [`designing-agent-harnesses`](skills/designing-agent-harnesses/SKILL.md) | Design or trim an agent's prompts, tools, sub-agents, budgets, and review steps so structure helps the model instead of capping it |
