@@ -64,7 +64,7 @@ Growth is multiplicative. In the starter register on a duplicating network: two 
 ## Memory
 The checker keeps every visited state in a hash set and clones state on each transition. Peak RSS is roughly visited states × average state size, plus the frontier and each worker's stack; BFS keeps a larger frontier than DFS. A memory spike means the model is enumerating more state than intended, not that the machine is too small. Measure peak memory first, then shrink the state or the bounds.
 
-- Measure before tuning: `/usr/bin/time -l cargo test --release -p <crate>` on macOS or `/usr/bin/time -v ...` on Linux. Record the peak RSS (`maximum resident set size`) with the config and `unique_state_count()`.
+- Measure before tuning with the platform's peak-memory tool or resource accounting. Record the peak RSS (`maximum resident set size`) with the config and `unique_state_count()`.
 - Stop a run whose RSS keeps growing. Do not retry with more RAM, and do not treat an OOM-killed run as a pass or an exhaustive check.
 - A hard address-space cap (`ulimit -v`, a cgroup, or a container memory limit) is a safety net, not a model bound. Set one only so a runaway check cannot take down the machine; if it fires, the run is incomplete — shrink the state or bounds and rerun. Never report the killed run as a pass.
 - Shrink state before shrinking the checker: keep ids and summaries, not transcripts, blobs, or full messages; use `BTreeSet`/`HashableHashSet` for set-valued fields; remove timestamps, counters, logs, and other data that only orders events.

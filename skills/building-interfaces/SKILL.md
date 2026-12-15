@@ -30,6 +30,7 @@ Framework-agnostic rules: translate them to the project's stack, and let repo co
 - Check with an automated checker and a keyboard-only pass. Automated tools find only part of the problems.
 
 ## Layout and design system
+- Put controls next to the data they change, and let navigation recede when the content needs the room.
 - Use the project's design tokens and components for color, spacing, type, and radius. No raw hex values or one-off pixel sizes; when a token is missing, add it to the system.
 - Match the existing visual language. Don't introduce a new look (a new palette, gradients, novel components) unless asked.
 - Check every layout at 320, 768, 1024, and 1440 px wide and at 200% zoom, with no horizontal scroll at 320 px. Touch targets are at least 24 by 24 CSS px.
