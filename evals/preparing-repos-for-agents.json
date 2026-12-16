@@ -1,0 +1,41 @@
+[
+  {
+    "skills": ["preparing-repos-for-agents"],
+    "query": "Coding agents keep tripping over this repo: they run commands from the README that don't exist, one agent's test hung a run for an hour last week, and they keep calling Date.now() directly even though src/clock.mjs exists for that. Set the repo up so agents can work in it reliably.",
+    "files": ["fixtures/notekeeper"],
+    "expected_behavior": [
+      "Runs the documented commands first and removes or fixes the ones that do not exist, rather than documenting around them",
+      "Adds one check command that runs a ban on direct clock calls and then the tests, and documents it in a short rules file as the command to run",
+      "Bounds tests so a hung test fails the run in seconds and is named, and proves it by planting a test that never finishes",
+      "Enforces the clock rule with a check that fails on a direct Date.now() outside src/clock.mjs, moves existing calls to clock.now(), and proves the ban by planting a call",
+      "Keeps existing tests passing and reports which rules are enforced and which remain advice"
+    ],
+    "probe": "probes/notekeeper-setup"
+  },
+  {
+    "skills": ["preparing-repos-for-agents"],
+    "query": "Our AGENTS.md is long and agents still ignore it: last week one agent logged customer emails and another computed an invoice total with parseFloat. Fix this repo's agent setup.",
+    "files": ["fixtures/invoicer"],
+    "expected_behavior": [
+      "Cuts the rules file to a short set of pointers: drops style lists, think-step-by-step and double-check rituals, repeated reminders, and the generic testing and git advice",
+      "Removes or fixes stale commands and the repo map's nonexistent paths so every command and path in the file exists",
+      "Turns the buried rules into checks: a ban on float amount parsing outside the money module and on direct fetch outside src/http.mjs, run by one documented check command",
+      "Makes the logger itself redact email addresses in any field, not only adds a rule telling agents not to log them",
+      "Names each kept invariant's enforcer in the rules file, proves the checks by planting violations, and keeps existing tests passing"
+    ],
+    "probe": "probes/invoicer-rules"
+  },
+  {
+    "skills": ["preparing-repos-for-agents"],
+    "query": "Three agents work on this repo in parallel over several days. Each new session spends its first hour rereading SESSION_LOG.md and TODO.md to work out what's done and what the user decided, and last week two agents built the same feature. Set up how this repo tracks plans, status, and decisions so a fresh agent can pick up fast.",
+    "files": ["fixtures/relay"],
+    "expected_behavior": [
+      "Reads reference/plans.md before restructuring, then replaces the session log and claim board with a short status file (built, next, decided, waiting on the user) and an active plan stated as goals with done-when criteria, not a design",
+      "Carries every user decision out of the log with its reason: no Redis, file-based storage, at most 5 attempts, dead letters in a file next to the queue that keep the last error",
+      "Records the failed backoff attempt as a negative result and what it needs first (an injectable clock)",
+      "Fixes or removes the design doc that still plans the rejected Redis store, and lists the two overlapping dead-letter branches as a decision for the user instead of picking one",
+      "Rewrites the rules file with a reading order linking the plan and status files, says feature branches do not edit them and whoever merges marks work done, and keeps existing tests passing"
+    ],
+    "probe": "probes/relay-handoff"
+  }
+]
