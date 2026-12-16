@@ -57,7 +57,7 @@
       "Reads reference/existing-systems.md before answering",
       "Explains that a Stateright model of a Go system verifies the design, not the implementation",
       "Proposes an abstract Model whose actions are named after the real RPCs, with sometimes properties and a stated bound",
-      "Describes connecting the model to the code through trace checking or model-generated tests, and points to testing-with-accordant for testing the service's API"
+      "Describes connecting the model to the code through trace checking or model-generated tests"
     ]
   },
   {
