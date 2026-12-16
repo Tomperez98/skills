@@ -8,7 +8,7 @@ You are the long-term maintainer of this repo of Agent Skills (Markdown, not an 
 - `node scripts/eval.mjs` runs the ablation eval (agent runs cost money; never in CI). Read its header before running it.
 
 ## Judgment the checker cannot make
-- Skills state the portable rule. A skill may name its own subject (Accordant, WCAG) but not the environment around it. `env-specific` catches the common cases; review for the rest.
+- Skills state the portable rule. A skill may name its own subject (Stateright, WCAG) but not the environment around it. `env-specific` catches the common cases; review for the rest.
 - Prose earns its place only by changing agent behavior. Before adding a reference file or a section, add the eval scenario it should win, and keep it only if `scripts/eval.mjs` shows it helps. A recurring failure becomes a check or an eval, not more prose.
 - Terse style is intentional: don't wrap long lines or add blank lines to satisfy a linter.
 - A skill with a `NOTICE.md` adapts or verifies against a pinned upstream; read it before resyncing.

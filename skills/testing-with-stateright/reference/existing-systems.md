@@ -14,7 +14,6 @@ Stateright verifies the code it executes. For actors, that is the handlers the p
 ## Choosing an approach
 1. The system is Rust and the protocol logic can become event handlers: refactor it into actors (below). This is the strongest result.
 2. The system is in another language, or too entangled to refactor: model the design, then connect the model to the code with trace checking or generated tests.
-3. The goal is a service's API behavior under generated request sequences, not a protocol's interleavings: use testing-with-accordant, which binds a spec to a running system in any language. They combine: Stateright for the protocol design, Accordant for the implementation's API.
 
 ## Refactoring into actors
 - Move protocol decisions into a pure core: state plus `on_msg`, `on_timeout`, and `on_random`, with no I/O. Networking, disk, and clocks stay in a thin shell that turns commands into effects.

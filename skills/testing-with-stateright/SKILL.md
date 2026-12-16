@@ -5,7 +5,7 @@ description: Applies Stateright, a Rust model checker and actor library, to exha
 
 # Testing with Stateright
 
-Stateright is the default for exhaustive model checking of a protocol between nodes, replicas, or threads, where bugs hide in orderings. A pass covers every behavior inside the model's bounds and none outside them. If another workflow skill is active, it owns the steps; apply these rules inside each step. General test rules (mutants, determinism) come from writing-code's tests reference. Generated request sequences against one service's API belong to testing-with-accordant.
+Stateright is the default for exhaustive model checking of a protocol between nodes, replicas, or threads, where bugs hide in orderings. A pass covers every behavior inside the model's bounds and none outside them. If another workflow skill is active, it owns the steps; apply these rules inside each step. General test rules (mutants, determinism) come from writing-code's tests reference.
 
 **One rule: a model proves only what it can reach.** Every bound, network assumption, and abstraction removes behaviors, and a safety property holds vacuously over behaviors the model never produces. Every model ships with `sometimes` properties showing the interesting states are reached, a mutant showing each safety property can fail, and a stated bound.
 
