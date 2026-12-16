@@ -10,7 +10,7 @@ These rules are language-, framework-, and tool-agnostic. Examples are pseudocod
 **One rule: bugs panic, expected failures return values.** A panic is any crash: assert, throw, or abort. Panic on states that should be impossible: a broken invariant, API misuse, or arithmetic that would silently give a wrong answer. Return a value the caller must handle for expected failures: network, I/O, input that can be rejected, business rules that can refuse.
 
 ## Errors and contracts
-- Panic messages name the invariant and the value: `"quantity must be positive, got {q}"`. No bare `unwrap()`; use `expect("config was validated at startup")`. Assert every clever or load-bearing assumption.
+- Panic messages name the invariant and the value: `"quantity must be positive, got {q}"`. No bare `unwrap()`; use `expect("config was validated at startup")`. Assert every clever or load-bearing assumption, and keep invariant checks on in production builds; debug-only assertions leave release unguarded.
 - Let panics reach the top. A catch-all at a unit-of-work boundary (request handler, job loop) may log and abandon that unit, but never resume it on the state the panic left.
 - A returned failure must be visible in the signature: a Result, a union, a nullable, or a checked/documented exception. An error invisible in every signature between source and caller is an implicit exception.
 - Handle, propagate, or visibly discard every returned error (`_ = log.flush() // best-effort`). Make the compiler enforce it: `#[must_use]`, `[[nodiscard]]`, `errcheck`, `no-floating-promises`.
@@ -25,7 +25,7 @@ These rules are language-, framework-, and tool-agnostic. Examples are pseudocod
 - Avoid recursion or give it an explicit depth limit; prefer a loop over an explicit, bounded stack.
 - Keep control flow local: returns and panics, not `goto`, `longjmp`, or exceptions for normal logic.
 - Prefer fixed-width integer types. Treat overflow as a bug until stated otherwise: use checked arithmetic, and return the failure where overflow is expected.
-- Size pools, buffers, and caches once at startup from config. In GC'd languages, every growing collection has a cap.
+- Size pools, buffers, queues, and caches once at startup from config; reuse preallocated fixed-capacity storage on the hot path instead of allocating per message or request. In GC'd languages, every growing collection has a cap.
 - Use the strictest compiler and linter settings with warnings-as-errors from the first commit; keep warnings at zero.
 - Justify every escape hatch (`unsafe`, `any`, a cast, `@ts-expect-error`) on its line with the invariant that makes it correct (cf. `// SAFETY:`). Wrap it behind an interface callers can't misuse.
 - No wildcard arm when matching a union you own. Write unhandled variants out by name and panic on them.
@@ -34,6 +34,7 @@ These rules are language-, framework-, and tool-agnostic. Examples are pseudocod
 ## Shape
 - Interfaces: one naming pattern (`VerbNoun` unless the codebase uses the reverse). One operation, one request type, one response type. A request that includes another operation's input carries that request instead of redeclaring its fields. Use closed enums for lifecycle states and outcomes (`created | duplicate | expired`), not booleans or strings. State which operations are safe to repeat.
 - Push control flow up and data flow down: callers decide, leaves compute. Keep IO at the edges: put the clock, network, disk, and randomness behind deterministic logical interfaces, and keep as much logic as possible in a pure core you can feed arbitrary inputs without mocks; the rest only connects it to the outside world.
+- Keep the deterministic core single-threaded and synchronous: no threads, locks, or async runtime; state advances only on explicit inputs and ticks; no ambient clock, randomness, filesystem, environment, or nondeterministic iteration order inside it. Never branch on test versus production mode; both drive the same core.
 - Add a seam (an interface the work function takes as a parameter) only at a boundary that really varies at test time. The fake is a plain value, not a mock library.
 - Minimize branches at the call site. Return the simplest type that answers the question (bool > count > nullable > enum). Declare each variable in the smallest scope that works.
 - Names: put qualifiers after the base name and the most significant word first (`user_id`, `revenue_total`). Give related names the same length (`source`/`target`). Name fields, not positions (`range.end`, not `pair.1`).
@@ -49,7 +50,8 @@ These rules are language-, framework-, and tool-agnostic. Examples are pseudocod
 Read the whole file before starting that part of the task:
 - Writing or changing tests → [reference/tests.md](reference/tests.md)
 - Verifying a change end to end, E2E or differential tests, a flaky or slow suite, or a repo-local verify script → [reference/verification.md](reference/verification.md)
-- Bugs from timing, ordering, or faults across many steps, designing a testable deterministic core, or deterministic simulation testing → [reference/simulation-testing.md](reference/simulation-testing.md)
+- Designing, changing, or auditing a deterministic core, state machine, replica, or storage engine → [reference/deterministic-core.md](reference/deterministic-core.md)
+- Bugs from timing, ordering, or faults across many steps, or deterministic simulation testing → [reference/simulation-testing.md](reference/simulation-testing.md)
 - Running anything heavy — dev server, full test suite, scratch database — or diagnosing machine memory pressure → [reference/resource-discipline.md](reference/resource-discipline.md)
 - Decision logic over several inputs, or rewriting conditions → [reference/conditions.md](reference/conditions.md)
 - Env vars, config, globals, IDs across boundaries, DB constraints → [reference/config.md](reference/config.md)
