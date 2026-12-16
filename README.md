@@ -27,6 +27,7 @@ Each skill is a `SKILL.md` plus `reference/*.md` files. The agent keeps only the
 | [`testing-with-stateright`](skills/testing-with-stateright/SKILL.md) | Model-check distributed and concurrent protocols with Stateright: actors, abstract models, networks and faults, linearizability, checker bounds |
 | [`designing-agent-harnesses`](skills/designing-agent-harnesses/SKILL.md) | Design or trim an agent's prompts, tools, sub-agents, budgets, and review steps so structure helps the model instead of capping it |
 | [`writing-prompts`](skills/writing-prompts/SKILL.md) | Write, structure, and debug LLM prompts: instructions, examples, output format, reasoning vs non-reasoning models, agent prompts, and prompt maintenance |
+| [`preparing-repos-for-agents`](skills/preparing-repos-for-agents/SKILL.md) | Set up or audit a repo for coding agents: one check command, bounded tests, rules files that name their enforcers, bans, ratchets, plans and status for multi-session work |
 
 The rules are language-, framework-, and tool-agnostic, and examples are pseudocode the agent translates to your stack. The exception is `testing-with-stateright`, which commits to [Stateright](https://github.com/stateright/stateright) (models are Rust, and a model can describe a design written in any language).
 
