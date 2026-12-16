@@ -109,5 +109,33 @@
       "Opens and operates the menu from the keyboard; Escape closes it and returns focus to the button"
     ],
     "probe": "probes/checkout"
+  },
+  {
+    "skills": [
+      "building-interfaces"
+    ],
+    "query": "Build the order settings screen: status badges for confirmed, pending and cancelled orders, a Cancel order button, and rows turning WhatsApp and voice connections on and off.",
+    "files": [],
+    "expected_behavior": [
+      "Groups settings by decision with title, optional one-line description and a control at the end; a feature that is off shows a setup screen with one primary action",
+      "Uses at most one primary action per screen, shows status with a label or icon rather than color alone, keeps status non-clickable, and reserves danger red for the destructive cancel confirmation",
+      "Consumes semantic role tokens and named layout/radius metrics, extending the token schema when a role is missing rather than using raw colors or borrowing a lookalike token",
+      "Writes user-vocabulary copy in sentence case with direct labels and '…' for further choices or progress",
+      "Renders the real production components in deterministic fixture states and checks screenshots at 1440 and 390 px plus 320/768/1024 px and 200% zoom"
+    ]
+  },
+  {
+    "skills": [
+      "building-interfaces"
+    ],
+    "query": "Refresh the landing page and app shell with a new palette, a new display font and animated menus; keep them consistent.",
+    "files": [],
+    "expected_behavior": [
+      "Remaps semantic role tokens for the new brand instead of editing components or introducing raw color literals, keeping shared tokens and primitives across landing and app",
+      "Names intentional surface differences between the editorial landing and the dense functional app, and serves only open-licensed self-hosted fonts through tokens",
+      "Animates only transform and opacity, keeps transitions short and interruptible, and fades or stops under the reduced-motion preference",
+      "Follows copy rules: sentence case, one product name, statements rather than rhetorical questions, no colons, concise row descriptions and true claims checked against their source",
+      "Renders real components in deterministic fixture scenes, reviews screenshots at 1440 and 390 px plus 320/768/1024 px and 200% zoom, and records design decisions in the design doc"
+    ]
   }
 ]
