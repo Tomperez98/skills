@@ -10,6 +10,6 @@ Name the stop mechanism first: synchronous cancellation (unwind), asynchronous c
 - A remote call has three outcomes: success, failure, and unknown (timeout, dropped connection). Record the intent durably before the call, so recovery can resolve an unknown by asking the peer or retrying with the same key.
 - Assume at-least-once delivery from every queue and webhook. Consumers dedupe by message ID or idempotency key.
 - A unit of work carries everything a fresh instance needs to resume it, or an ID that re-resolves it.
-- Every call has a timeout and every lock, claim, or allocation has an expiring lease. A timeout means "assume the peer is dead": report it to the supervisor.
+- Every call has a timeout and every lock, claim, or allocation has an expiring lease. Derive leases and timeouts from logical ticks or a cluster clock, never a local wall clock; guard correctness with epochs or fencing tokens because a slow process can outlive its lease. A timeout means "assume the peer is dead": report it to the supervisor.
 - Keep durable state in a crash-safe, fast-recovering store and the component stateless. Use the weakest store semantics that suffice.
 - Crash-reboot components on stall or exhaustion symptoms before they fail. Quiesce new work during recovery.

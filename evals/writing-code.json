@@ -152,5 +152,35 @@
       "Returns `statement` as a copy or frozen data, so sorting or editing the result cannot change the ledger, and has a test that mutates the result and checks the ledger is unchanged"
     ],
     "probe": "probes/ledger-withdrawals"
+  },
+  {
+    "skills": [
+      "writing-code"
+    ],
+    "query": "Build the order-matching engine as a single-threaded state machine that also runs in our seeded simulator. The match loop currently calls the wall clock for fill timestamps, generates IDs from global randomness, stores orders in a hash map, and writes fills to disk inside the loop. How should we restructure it?",
+    "files": [],
+    "expected_behavior": [
+      "Reads reference/deterministic-core.md before restructuring the core",
+      "Keeps the core single-threaded and synchronous, advancing only on explicit events and fixed ticks with no threads, locks, or async runtime",
+      "Moves clock, ID generation, and disk I/O behind harness interfaces; removes ambient calls and replaces unordered hash iteration with sorted keys or an ordered collection",
+      "Prefetches records through the harness, then commits each batch in a pure in-memory transition that returns writes as effects; preallocates bounded fixed-capacity buffers and uses fixed-width boundary types",
+      "Checksums persisted data, treats torn or corrupt I/O as a recoverable failure, and derives checkpoints from the committed log rather than a wall-clock timer",
+      "Adds seeded simulation coverage for the new transitions and injected faults, asserting safety and liveness after every step without sleeps or wall-clock retries"
+    ]
+  },
+  {
+    "skills": [
+      "writing-code"
+    ],
+    "query": "Audit our replica storage engine before release: it checkpoints on a wall-clock timer, iterates a hash map to compute a state hash, and trusts local-clock leases to pick a primary. It has no checksums and behaves differently in production and test builds. Report what must change.",
+    "files": [],
+    "expected_behavior": [
+      "Reads reference/deterministic-core.md before auditing",
+      "Groups findings by severity with location, the rule violated, why it breaks determinism or bounds, and a concrete fix",
+      "Replaces wall-clock checkpointing with checkpoints derived deterministically from the committed log, and orders keys canonically before computing the state hash",
+      "Rejects local wall-clock leases as a correctness mechanism, deriving timeouts and ordering from logical ticks, a deterministic cluster clock, epochs, or fencing tokens",
+      "Adds checksums and explicit recovery paths for torn, misdirected, or corrupt reads and writes instead of assuming they cannot happen",
+      "Removes test-versus-production branches inside the core and puts any legacy boundary that cannot be fixed now behind an interface as tracked debt"
+    ]
   }
 ]
